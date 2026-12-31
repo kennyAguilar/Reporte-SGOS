@@ -61,6 +61,11 @@ Navegador  →  modules/ (ruta)  →  repositories/ (SQL)  →  PostgreSQL
 
 Luego abrir <http://127.0.0.1:5000>, iniciar sesión y usar la app.
 
+Por defecto escucha en `0.0.0.0` (accesible desde otros equipos de la red) y,
+por eso, **sin** el depurador interactivo de Werkzeug (permitiría ejecutar
+código Python desde el navegador). Para tenerlo, escucha solo en tu equipo:
+`$env:HOST = "127.0.0.1"` antes de arrancar (ver [§14](#14-seguridad-)).
+
 ---
 
 ## 4. Módulo Getnet — Carga de Excel ✅ (terminado)
@@ -369,7 +374,8 @@ plantillas). **Todo formulario POST nuevo debe incluir**:
 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
 ```
 
-Sin ese campo la petición responde 400. El token sobrevive al login
+Sin ese campo la petición responde 400 con la página "Formulario expirado"
+(ver §14.3). El token sobrevive al login
 (`session.clear()` lo preserva) y se regenera tras el logout.
 
 ---
@@ -540,7 +546,100 @@ tomados de los datos reales de todos los módulos.
 
 ---
 
-## 14. Pendiente
+## 14. Seguridad ✅
+
+Revisión de seguridad del 31-12-2026. Todo se configura por variables de
+entorno con valores por defecto seguros (ver `.env.example`).
+
+### 14.1 Sesión ([config.py](config.py), [core/auth.py](core/auth.py))
+
+- La cookie de sesión es `HttpOnly`, `SameSite=Lax` y, fuera de desarrollo,
+  `Secure` (`SESSION_COOKIE_SECURE`). Antes la cookie firmada servía hasta 31
+  días; ahora la sesión se cierra tras `SESSION_LIFETIME_HOURS` (12) **sin
+  actividad**: `iniciar_sesion()` la marca como permanente y cada visita la
+  renueva.
+- **Revalidación contra la base.** La sesión es una cookie firmada, así que
+  antes un usuario eliminado, desactivado o sin rol de admin seguía entrando
+  hasta cerrar sesión. Ahora `login_required` vuelve a leer al usuario
+  (`usuarios_repository.get_user_by_id`) como máximo cada
+  `REVALIDAR_CADA_SEG = 60` segundos y `admin_required` en **cada** petición.
+  Si fue eliminado o desactivado, la sesión se cierra; el rol y el nombre se
+  copian de la base.
+- **Cambio de contraseña cierra las otras sesiones.** La cookie guarda
+  `session["pwd"]`: una huella HMAC-SHA256 (con la `SECRET_KEY`) del hash de
+  la contraseña. No se guarda el hash, porque la cookie está firmada pero no
+  cifrada. Si la contraseña cambia, la huella deja de coincidir y la sesión se
+  cierra. Quien cambia **su propia** contraseña (en `/mi-contrasena` o, si es
+  admin, desde Configuración) llama a `renovar_huella()` y sigue conectado.
+- Si la base no responde al verificar, se responde **503** con un botón
+  "Reintentar": sin verificar al usuario no se entrega la página.
+- Las sesiones anteriores a este cambio no tienen huella: al desplegarlo,
+  todos deben iniciar sesión una vez más.
+
+### 14.2 Límite de intentos de login ([core/limite_login.py](core/limite_login.py))
+
+5 fallos en 15 minutos bloquean ese **nombre de usuario** (sin distinguir
+mayúsculas) durante 15 minutos; mientras dure, ni se revisa la contraseña. Se
+aplica también a nombres que no existen, para no delatar cuáles son reales.
+
+- La clave es el usuario y no la IP: detrás de Cloudflare y Render la IP no es
+  confiable.
+- Vive en la memoria del proceso: con `gunicorn --workers 2` el límite real es
+  hasta el doble, y se reinicia en cada deploy. Es suficiente para frenar la
+  fuerza bruta sin agregar tablas.
+
+### 14.3 Cabeceras HTTP y páginas de error ([core/seguridad.py](core/seguridad.py))
+
+- **Content-Security-Policy**: solo se ejecutan scripts del propio sitio. Las
+  plantillas no tienen scripts ni `onclick=` en línea (los datos de los
+  gráficos van en `<script type="application/json">`), así que un texto
+  malicioso que se colara en una página no se ejecutaría. Se permiten los
+  orígenes de Cloudflare Rocket Loader (`ajax.cloudflare.com`) y Web Analytics
+  (`static.cloudflareinsights.com`). Cada respuesta lleva un `nonce`
+  aleatorio, que Cloudflare copia a los scripts que inyecta.
+  **Regla:** nada de `<script>` en línea ni `on...=` en plantillas nuevas; el
+  JavaScript va en `static/js/`.
+- `CSP_MODO=report` deja la CSP solo como aviso en la consola del navegador y
+  `off` la quita, sin tocar código. Úsalo si algo deja de funcionar en
+  producción.
+- También: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: same-origin` y, fuera de desarrollo, HSTS (1 año).
+- Páginas de error con [templates/errors/error.html](templates/errors/error.html):
+  400 (incluye "Formulario expirado" para el token CSRF, `CSRFInvalido` en
+  [core/csrf.py](core/csrf.py)), 413 (archivo demasiado grande) y 503.
+
+### 14.4 Cargas de Excel
+
+- `MAX_CONTENT_LENGTH_MB` (20) limita el tamaño de la petición: Flask la
+  rechaza con 413 **antes** de leer el cuerpo.
+- Las 5 pantallas de carga muestran el máximo en la etiqueta y
+  [static/js/upload.js](static/js/upload.js) avisa antes de enviar (el
+  navegador a veces corta la conexión sin mostrar el 413).
+- Si falla el guardado, el usuario ve el mensaje genérico `MENSAJE_ERROR_BD`
+  (FUNCTIONAL_RULES.md §18) y el error completo va al log
+  (`logger.exception`). Antes se mostraba el texto de la excepción con SQL y
+  nombres de tablas.
+
+### 14.5 Dependencias y servidor de desarrollo
+
+- Flask 3.1.3, Werkzeug 3.1.9 y python-dotenv 1.2.5 (correcciones de
+  seguridad). Las contraseñas nuevas se guardan con scrypt; las antiguas
+  pbkdf2 siguen funcionando.
+- `python app.py` activa el depurador interactivo solo con `HOST=127.0.0.1`
+  (ver §3).
+
+### 14.6 Cómo probarlo sin tocar la base real
+
+Con el test client de Flask, poniendo `DATABASE_URL` vacía **antes** de
+importar `app` (`load_dotenv` no sobrescribe variables ya definidas) y
+reemplazando las funciones de `usuarios_repository` por datos en memoria. Así
+se probaron cabeceras, cookie, CSRF, bloqueo de login, revalidación (cambio de
+contraseña, desactivar, eliminar, quitar rol, BD caída), el 413 y los modos de
+CSP.
+
+---
+
+## 15. Pendiente
 
 - [ ] Módulo **COMPS** (mismo patrón que Getnet / Premios).
 - [ ] Módulo **CoinIn**.

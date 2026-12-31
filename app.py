@@ -5,6 +5,7 @@ from flask import Flask, render_template
 
 from config import Config
 from core.csrf import init_csrf
+from core.seguridad import init_seguridad
 from modules.analisis import analisis_bp
 from modules.asistentes import asistentes_bp
 from modules.auth import auth_bp
@@ -23,6 +24,7 @@ def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
     init_csrf(app)
+    init_seguridad(app)
 
     @app.url_defaults
     def _versionar_estaticos(endpoint, values):
@@ -86,8 +88,17 @@ def create_app():
 app = create_app()
 
 if __name__ == "__main__":
+    # Servidor de desarrollo (en producción se usa gunicorn, ver render.yaml).
+    # Por defecto escucha en la red local (acceso desde otros equipos, ver
+    # README). El depurador interactivo de Werkzeug permite ejecutar código
+    # Python desde el navegador, así que solo se activa si el servidor escucha
+    # únicamente en este equipo (HOST=127.0.0.1). La recarga automática y los
+    # errores en la terminal funcionan igual en ambos casos.
+    host = os.getenv("HOST", "0.0.0.0")
+    debug = app.config.get("DEBUG", False)
     app.run(
-        host="0.0.0.0",
+        host=host,
         port=5000,
-        debug=app.config.get("DEBUG", False),
+        debug=debug,
+        use_debugger=debug and host in ("127.0.0.1", "localhost"),
     )

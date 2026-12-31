@@ -6,10 +6,10 @@ Aplicación web interna para procesar, analizar y visualizar reportes de operaci
 
 | Capa | Tecnología |
 |---|---|
-| Backend | Python 3.12 + Flask 3.0 |
+| Backend | Python 3.12 + Flask 3.1 |
 | Base de datos | PostgreSQL en [Neon.tech](https://neon.tech) |
 | Driver BD | psycopg2-binary |
-| Autenticación | Sesiones Flask + Werkzeug (pbkdf2:sha256) |
+| Autenticación | Sesiones Flask + Werkzeug (scrypt; los hashes antiguos pbkdf2:sha256 siguen siendo válidos) |
 | Frontend | Carbon Design System v11 — tema Gray 100 |
 
 ## Estructura del proyecto
@@ -19,8 +19,10 @@ Aplicación web interna para procesar, analizar y visualizar reportes de operaci
 ├── app.py                      # Punto de entrada, factory create_app()
 ├── config.py                   # Configuración (SECRET_KEY, DATABASE_URL, etc.)
 ├── core/
-│   ├── auth.py                 # login_required, current_user()
+│   ├── auth.py                 # login_required, admin_required (revalidan la sesión contra la BD), current_user()
 │   ├── csrf.py                 # Protección CSRF (token en sesión + before_request)
+│   ├── seguridad.py            # Cabeceras HTTP (CSP, HSTS…) y páginas de error 400/413/503
+│   ├── limite_login.py         # Bloqueo tras 5 intentos de login fallidos
 │   ├── database.py             # get_connection() → Neon PostgreSQL
 │   ├── formato.py              # Helpers de formato (pesos, fechas)
 │   └── sgos_parse.py           # Limpieza y normalización de Excel
@@ -63,7 +65,8 @@ Aplicación web interna para procesar, analizar y visualizar reportes de operaci
 │   │   └── _filters.html
 │   └── errors/
 │       ├── 404.html
-│       └── 500.html
+│       ├── 500.html
+│       └── error.html          # Genérica: 400 (formulario expirado), 413, 503
 ├── static/
 │   ├── css/
 │   │   ├── carbon-theme.css
@@ -75,7 +78,8 @@ Aplicación web interna para procesar, analizar y visualizar reportes de operaci
 │   └── js/
 │       ├── charts.js           # Chart.js: gráficos del dashboard Getnet
 │       ├── filters.js          # Sidebar de filtros (año/mes)
-│       └── login.js
+│       ├── login.js
+│       └── upload.js           # Avisa antes de subir un Excel que supera el máximo
 ├── set_password.py             # Utilidad: restablecer contraseña de usuario
 ├── requirements.txt
 ├── .env.example
@@ -115,6 +119,16 @@ APP_NAME=SGOS
 FLASK_ENV=development
 ```
 
+Variables opcionales de seguridad (con su valor por defecto; ver `.env.example`):
+
+| Variable | Por defecto | Qué hace |
+|---|---|---|
+| `SESSION_LIFETIME_HOURS` | `12` | Horas sin actividad tras las que se cierra la sesión |
+| `SESSION_COOKIE_SECURE` | `false` en desarrollo, `true` en producción | Cookie de sesión solo por HTTPS |
+| `MAX_CONTENT_LENGTH_MB` | `20` | Tamaño máximo de un Excel subido |
+| `CSP_MODO` | `enforce` | `enforce` / `report` / `off` para la Content-Security-Policy |
+| `HOST` | `0.0.0.0` | Dónde escucha `python app.py` (solo desarrollo) |
+
 ### 4. Arrancar el servidor
 
 ```powershell
@@ -125,6 +139,43 @@ El servidor quedará disponible en:
 - Local: `http://127.0.0.1:5000`
 - Red LAN: `http://<tu-ip-local>:5000`
 
+En modo desarrollo la recarga automática está activa, pero el depurador
+interactivo de Werkzeug (que permite ejecutar código desde el navegador) solo
+se activa si escuchas únicamente en tu equipo:
+
+```powershell
+$env:HOST = "127.0.0.1"; .\.venv\Scripts\python.exe app.py
+```
+
+## Seguridad
+
+- **Sesión**: cookie firmada `HttpOnly`, `SameSite=Lax` y `Secure` en
+  producción. Se cierra tras `SESSION_LIFETIME_HOURS` sin actividad.
+- **Sesiones abiertas**: las páginas vuelven a consultar al usuario en la base
+  (como máximo cada 60 s; las de administración, siempre). Si fue eliminado o
+  desactivado, o si su contraseña cambió, su sesión se cierra; el rol de
+  administrador se toma de la base. Quien cambia su propia contraseña sigue
+  conectado en ese equipo y se cierran sus sesiones en los demás.
+- **Intentos de login**: 5 fallos en 15 minutos bloquean ese nombre de usuario
+  durante 15 minutos. El contador vive en memoria y se reinicia con cada
+  deploy.
+- **CSRF**: todo POST exige el token `_csrf_token`; si falta o expiró se
+  muestra la página "Formulario expirado".
+- **Cabeceras**: Content-Security-Policy (con nonce y los orígenes de
+  Cloudflare Rocket Loader / Web Analytics), `X-Content-Type-Options`,
+  `X-Frame-Options: DENY`, `Referrer-Policy` y HSTS fuera de desarrollo.
+- **Cargas**: un Excel mayor que `MAX_CONTENT_LENGTH_MB` se rechaza (413) sin
+  leerlo entero; el navegador avisa antes de subirlo.
+- **Errores de base de datos**: el usuario ve un mensaje genérico y el detalle
+  va al log del servidor.
+- **Contraseñas**: hash scrypt de Werkzeug para las nuevas; las antiguas
+  pbkdf2:sha256 siguen funcionando y pasan a scrypt cuando se cambian.
+
+> Al desplegar este cambio todos los usuarios deben iniciar sesión una vez más
+> (las sesiones anteriores no tienen la huella de contraseña). Si la CSP
+> bloqueara algo en producción (errores en la consola del navegador), define
+> `CSP_MODO=report` en Render mientras se corrige.
+
 ## Base de datos
 
 La aplicación usa Neon.tech (PostgreSQL serverless). La tabla principal de usuarios es `public.users`:
@@ -133,8 +184,9 @@ La aplicación usa Neon.tech (PostgreSQL serverless). La tabla principal de usua
 |---|---|---|
 | id | serial PK | Identificador |
 | username | text | Nombre de usuario |
-| password_hash | text | Hash Werkzeug (pbkdf2:sha256) |
+| password_hash | text | Hash Werkzeug (scrypt; los antiguos, pbkdf2:sha256) |
 | is_admin | boolean | Rol administrador |
+| activo | boolean | Si es `false` no puede iniciar sesión y sus sesiones abiertas se cierran |
 | created_at | timestamptz | Fecha de creación |
 | last_login_at | timestamptz | Último ingreso |
 

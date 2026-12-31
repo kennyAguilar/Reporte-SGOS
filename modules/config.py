@@ -23,7 +23,7 @@ from flask import (
     url_for,
 )
 
-from core.auth import admin_required, current_user
+from core.auth import admin_required, current_user, renovar_huella
 from modules.auth import PASSWORD_MIN, validar_password
 from repositories import config_repository
 
@@ -204,7 +204,12 @@ def eliminar_usuario():
 @config_bp.route("/usuarios/password", methods=["POST"])
 @admin_required
 def cambiar_password_usuario():
-    """Restablece la contraseña de un usuario (acción por fila)."""
+    """Restablece la contraseña de un usuario (acción por fila).
+
+    Las sesiones abiertas de ese usuario se cierran (core/auth.py); si es la
+    propia, la sesión actual se mantiene.
+    """
+    yo = current_user()
     password = request.form.get("password") or ""
     try:
         usuario, error = _usuario_objetivo()
@@ -213,6 +218,8 @@ def cambiar_password_usuario():
             flash(error, "error")
         else:
             config_repository.reset_password_by_id(usuario["id"], password)
+            if usuario["id"] == yo["id"]:
+                renovar_huella()
             flash(f"Contraseña actualizada para «{usuario['username']}».", "success")
     except Exception:
         flash("No se pudo actualizar la contraseña.", "error")
@@ -235,6 +242,8 @@ def cambiar_password():
         try:
             ok = config_repository.reset_password(username, password)
             if ok:
+                if username == current_user()["username"]:
+                    renovar_huella()
                 flash(f"Contraseña actualizada para «{username}».", "success")
             else:
                 flash(f"No existe el usuario «{username}».", "error")

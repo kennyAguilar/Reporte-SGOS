@@ -18,8 +18,9 @@
     <form method="post" action="{{ url_for('upload.upload') }}" enctype="multipart/form-data">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
       <div class="upload-field">
-        <label for="archivo">Archivo Excel (.xlsx)</label>
-        <input type="file" name="archivo" id="archivo" accept=".xlsx,.xls" required>
+        <label for="archivo">Archivo Excel (.xlsx{% if config.MAX_CONTENT_LENGTH %} · máx. {{ config.MAX_CONTENT_LENGTH // 1048576 }} MB{% endif %})</label>
+        <input type="file" name="archivo" id="archivo" accept=".xlsx,.xls" required
+               data-max-bytes="{{ config.MAX_CONTENT_LENGTH or '' }}">
         <div class="upload-hint">
           Columnas requeridas: Jornada, Fecha, Id Cliente, Monto, Voucher, Slot Attendant, Forma Pago.
         </div>
@@ -32,4 +33,8 @@
     </form>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/upload.js') }}"></script>
 {% endblock %}

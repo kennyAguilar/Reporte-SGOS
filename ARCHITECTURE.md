@@ -300,20 +300,30 @@ def get_connection():
 
 ## 9. Variables de entorno
 
-Variables recomendadas:
+Variables que lee la aplicación (`config.py`, `app.py`, `core/database.py`):
 
 ```text
-FLASK_ENV=production
-SECRET_KEY=change-me
+# Obligatorias
+FLASK_ENV=production            # development activa DEBUG
+SECRET_KEY=change-me            # firma la cookie de sesión y la huella de contraseña
 DATABASE_URL=postgresql://...
 APP_NAME=SGOS
-UPLOAD_FOLDER=uploads
-MAX_CONTENT_LENGTH_MB=50
+
+# Seguridad (opcionales, con su valor por defecto)
+SESSION_LIFETIME_HOURS=12       # horas sin actividad hasta cerrar la sesión
+SESSION_COOKIE_SECURE=          # vacío = true en producción, false en desarrollo
+MAX_CONTENT_LENGTH_MB=20        # tamaño máximo de un Excel subido (413 si se supera)
+CSP_MODO=enforce                # enforce | report | off
+HOST=0.0.0.0                    # solo `python app.py`; 127.0.0.1 activa el depurador
 ```
+
+Los Excel se procesan en memoria: no hay carpeta de cargas (`UPLOAD_FOLDER`
+no se usa).
 
 Reglas:
 
-- `SECRET_KEY` debe ser distinta en producción;
+- `SECRET_KEY` debe ser distinta en producción; cambiarla cierra todas las
+  sesiones abiertas;
 - `DATABASE_URL` nunca debe exponerse en el frontend;
 - los archivos `.env` reales no se deben subir a GitHub;
 - los ambientes Seenode y Render deben tener sus propias variables.
@@ -396,6 +406,15 @@ Reglas base:
 - cerrar sesión desde botón `Salir`;
 - proteger rutas internas con sesión;
 - no mostrar datos si no hay sesión activa.
+
+Implementación actual (detalle en DESARROLLO.md §14):
+
+- `core/auth.py`: `login_required` revalida al usuario contra la base como
+  máximo cada 60 s y `admin_required` en cada petición; se cierra la sesión
+  de usuarios eliminados, desactivados o con la contraseña cambiada.
+- `core/limite_login.py`: bloqueo por usuario tras 5 intentos fallidos.
+- `core/csrf.py` + `core/seguridad.py`: token CSRF en todo POST, cabeceras de
+  seguridad (CSP sin scripts en línea, HSTS…) y páginas de error 400/413/503.
 
 Roles sugeridos:
 

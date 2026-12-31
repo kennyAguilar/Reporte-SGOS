@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{# Página de error genérica (400, 413, 503). Variables: codigo, titulo,
+   mensaje, volver_url, volver_texto. Ver core/seguridad.py. #}
+
+{% block title %}{{ titulo }} — SGOS{% endblock %}
+
+{% block body %}
+<main style="padding: 48px; text-align: center; max-width: 640px; margin: 0 auto;">
+  <h1 style="font-size: 48px; color: var(--support-error); margin: 0;">{{ codigo }}</h1>
+  <h2 style="margin: 8px 0 16px;">{{ titulo }}</h2>
+  <p style="color: var(--text-secondary);">{{ mensaje }}</p>
+  <a class="login-submit" style="display:inline-block; width:auto; padding:0 24px; line-height:48px; text-decoration:none;" href="{{ volver_url }}">{{ volver_texto }}</a>
+</main>
+{% endblock %}

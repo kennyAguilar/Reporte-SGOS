@@ -2,6 +2,7 @@
 import pandas as pd
 from flask import (
     Blueprint,
+    current_app,
     flash,
     redirect,
     render_template,
@@ -44,6 +45,13 @@ from repositories import (
 )
 
 upload_bp = Blueprint("upload", __name__)
+
+# Mensaje al usuario si falla el guardado (FUNCTIONAL_RULES.md §18). El
+# detalle técnico (SQL, tablas, servidor) va al log, no a la pantalla.
+MENSAJE_ERROR_BD = (
+    "No fue posible guardar la información. "
+    "Intente nuevamente o contacte al administrador."
+)
 
 # Hoja y columnas que esperamos en el Excel Getnet.
 SHEET = "Sheet1"
@@ -260,8 +268,9 @@ def upload():
     # 5) Insertar evitando duplicados.
     try:
         resultado = getnet_repository.insertar_filas(filas)
-    except Exception as exc:
-        flash(f"Error al guardar en la base de datos: {exc}", "error")
+    except Exception:
+        current_app.logger.exception("Carga Getnet: error al guardar en la base de datos")
+        flash(MENSAJE_ERROR_BD, "error")
         return redirect(url_for("upload.upload"))
 
     # 6) Registrar la carga en upload_log.
@@ -384,8 +393,9 @@ def upload_premios():
     try:
         premios_repository.ensure_premios_schema()
         resultado = premios_repository.insertar_filas(filas)
-    except Exception as exc:
-        flash(f"Error al guardar en la base de datos: {exc}", "error")
+    except Exception:
+        current_app.logger.exception("Carga Premios: error al guardar en la base de datos")
+        flash(MENSAJE_ERROR_BD, "error")
         return redirect(url_for("upload.upload_premios"))
 
     # 6) Registrar la carga en upload_log.
@@ -548,8 +558,9 @@ def upload_comps():
     try:
         comps_repository.ensure_comps_schema()
         resultado = comps_repository.insertar_filas(filas)
-    except Exception as exc:
-        flash(f"Error al guardar en la base de datos: {exc}", "error")
+    except Exception:
+        current_app.logger.exception("Carga COMPS: error al guardar en la base de datos")
+        flash(MENSAJE_ERROR_BD, "error")
         return redirect(url_for("upload.upload_comps"))
 
     # 6) Rellenar jefaturas faltantes con el mismo Excel (no debe romper la carga).
@@ -709,8 +720,11 @@ def upload_coinin(sistema):
     try:
         coinin_repository.ensure_coinin_schema()
         resultado = coinin_repository.insertar_filas(filas)
-    except Exception as exc:
-        flash(f"Error al guardar en la base de datos: {exc}", "error")
+    except Exception:
+        current_app.logger.exception(
+            "Carga Coin In %s: error al guardar en la base de datos", nombre_sistema
+        )
+        flash(MENSAJE_ERROR_BD, "error")
         return redirect(url_for("upload.upload_coinin", sistema=clave))
 
     # 6) Registrar la carga en upload_log.
@@ -832,8 +846,9 @@ def upload_mesas():
     try:
         mesas_repository.ensure_mesas_schema()
         resultado = mesas_repository.insertar_filas(filas)
-    except Exception as exc:
-        flash(f"Error al guardar en la base de datos: {exc}", "error")
+    except Exception:
+        current_app.logger.exception("Carga Mesas: error al guardar en la base de datos")
+        flash(MENSAJE_ERROR_BD, "error")
         return redirect(url_for("upload.upload_mesas"))
 
     # 6) Registrar la carga en upload_log.

@@ -20,6 +20,27 @@ def get_user_by_username(username):
         conn.close()
 
 
+def get_user_by_id(user_id):
+    """Devuelve el usuario por id (con hash y `activo`), o None si no existe.
+
+    La usa core/auth.py para revalidar las sesiones abiertas.
+    """
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, username, password_hash, is_admin, activo
+                FROM users
+                WHERE id = %s
+                """,
+                (user_id,),
+            )
+            return cur.fetchone()
+    finally:
+        conn.close()
+
+
 def get_password_hash(user_id):
     """Devuelve el hash actual de la contraseña del usuario, o None."""
     conn = get_connection()

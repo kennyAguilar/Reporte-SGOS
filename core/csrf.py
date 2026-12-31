@@ -7,17 +7,29 @@ Funcionamiento:
     value="{{ csrf_token() }}">`.
   - Antes de atender cualquier POST se compara el token del formulario (o la
     cabecera `X-CSRF-Token`) con el de la sesión; si no coinciden se responde
-    400. Así un sitio externo no puede disparar acciones con la cookie del
-    usuario (desactivar slots, cambiar contraseñas, cargar archivos...).
+    400 (`CSRFInvalido`, con su página explicativa en core/seguridad.py). Así un
+    sitio externo no puede disparar acciones con la cookie del usuario
+    (desactivar slots, cambiar contraseñas, cargar archivos...).
 """
 import hmac
 import secrets
 
-from flask import abort, request, session
+from flask import request, session
+from werkzeug.exceptions import BadRequest
 
 _SESSION_KEY = "_csrf_token"
 _FORM_FIELD = "_csrf_token"
 _HEADER = "X-CSRF-Token"
+
+
+class CSRFInvalido(BadRequest):
+    """400 por token CSRF ausente o distinto al de la sesión."""
+
+    description = (
+        "El formulario expiró o no es válido. Suele pasar cuando la sesión se "
+        "cerró por inactividad o la página quedó abierta mucho tiempo. Recarga "
+        "la página e intenta de nuevo."
+    )
 
 
 def generar_token():
@@ -39,7 +51,7 @@ def init_csrf(app):
         esperado = session.get(_SESSION_KEY)
         recibido = request.form.get(_FORM_FIELD) or request.headers.get(_HEADER)
         if not esperado or not recibido or not hmac.compare_digest(esperado, recibido):
-            abort(400, description="Token CSRF inválido o ausente. Recarga la página e intenta de nuevo.")
+            raise CSRFInvalido()
         return None
 
     @app.context_processor
