@@ -7,7 +7,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/carbon-theme.css') }}">
   {% block styles %}{% endblock %}
 </head>
-<body>
+{# "Filas totales" apagado en el panel de filtros: se ocultan las filas de
+   total (<tfoot>) de todas las tablas de la vista. #}
+<body{% if filtros is defined and filtros.filas_totales is defined and not filtros.filas_totales %} class="sin-filas-totales"{% endif %}>
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
       <div class="flash-container">

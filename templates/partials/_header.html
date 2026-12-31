@@ -41,7 +41,17 @@
      tiene carga propia, cae por defecto a la carga Getnet. #}
   {% set rutas_carga = {'getnet': 'upload.upload', 'premios': 'upload.upload_premios', 'comps': 'upload.upload_comps'} %}
   <a href="{{ url_carga if url_carga is defined else url_for(rutas_carga.get(active, 'upload.upload')) }}" class="btn-secondary">Cargar Excel</a>
-  <button type="button" class="btn-primary" disabled title="Próximamente">Exportar a Excel</button>
+  {# "Exportar a Excel": solo en los módulos con registros propios (Getnet,
+     Premios, Comps, Coin In MDA/MDJ); lleva los filtros activos. Sin año ni
+     mes elegido exporta todo y pide confirmación (static/js/filters.js). #}
+  {% set _filtros_export = filtros if filtros is defined else {} %}
+  {% set _url_export = url_exportacion(active if active is defined else none,
+                                       sistema if sistema is defined else none,
+                                       _filtros_export) %}
+  {% if _url_export %}
+  <a href="{{ _url_export }}" class="btn-primary" id="btn-exportar"
+     {% if not (_filtros_export.anio or _filtros_export.mes) %}data-confirmar="No hay año ni mes elegido: se exportarán TODOS los registros del módulo. ¿Continuar?"{% endif %}>Exportar a Excel</a>
+  {% endif %}
   <a class="user-chip" href="{{ url_for('auth.mi_password') }}" title="Cambiar mi contraseña">
     <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 8a3 3 0 100-6 3 3 0 000 6zm0 1.5c-3 0-6 1.5-6 4V15h12v-1.5c0-2.5-3-4-6-4z"/></svg>
     {{ user.username }}

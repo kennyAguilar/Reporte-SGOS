@@ -18,6 +18,7 @@ Aplicación web interna para procesar, analizar y visualizar reportes de operaci
 .
 ├── app.py                      # Punto de entrada, factory create_app()
 ├── config.py                   # Configuración (SECRET_KEY, DATABASE_URL, etc.)
+├── wsgi.py                     # Entrada para gunicorn
 ├── core/
 │   ├── auth.py                 # login_required, admin_required (revalidan la sesión contra la BD), current_user()
 │   ├── csrf.py                 # Protección CSRF (token en sesión + before_request)
@@ -25,64 +26,57 @@ Aplicación web interna para procesar, analizar y visualizar reportes de operaci
 │   ├── limite_login.py         # Bloqueo tras 5 intentos de login fallidos
 │   ├── logs.py                 # Configuración del logging (stderr, LOG_LEVEL)
 │   ├── consultas.py            # consulta_segura(): la consulta falla -> sección vacía + log
-│   ├── filtros.py              # MESES y leer_filtros(): filtros de la URL validados
+│   ├── filtros.py              # MESES, leer_filtros() y "Filas totales": filtros de la URL validados
 │   ├── database.py             # get_connection(): una conexión por petición + pool (Neon)
+│   ├── excel.py                # generar_xlsx(): archivos de "Exportar a Excel"
 │   ├── formato.py              # Helpers de formato (pesos, fechas)
 │   └── sgos_parse.py           # Limpieza y normalización de Excel
-├── modules/
-│   ├── auth.py                 # Blueprint: /login, /logout, /mi-contrasena
-│   ├── home.py                 # Blueprint: / (panel de control: alertas, último mes por módulo, estado de carga)
-│   ├── getnet.py               # Blueprint: /getnet (dashboard, histórico, record, rendimiento)
-│   ├── premios.py              # Blueprint: /premios (dashboard, histórico, record, rendimiento)
-│   ├── asistentes.py           # Blueprint: /asistentes (rendimiento combinado Getnet + Premios)
-│   ├── upload.py               # Blueprint: /upload (carga de Excel Getnet y Premios)
-│   └── config.py               # Blueprint: /configuracion (admin — asistentes y usuarios)
-├── repositories/
+├── modules/                    # Blueprints (rutas)
+│   ├── auth.py                 # /login, /logout, /mi-contrasena
+│   ├── home.py                 # / (Resumen: alertas, último mes por módulo, estado de carga)
+│   ├── getnet.py               # /getnet (dashboard, histórico, record, rendimiento)
+│   ├── premios.py              # /premios (dashboard, histórico, record, rendimiento)
+│   ├── asistentes.py           # /asistentes (rendimiento combinado Getnet + Premios)
+│   ├── comps.py                # /comps (dashboard, histórico, entrega por jefatura)
+│   ├── coinin.py               # /coinin/mda y /coinin/mdj (dashboard, histórico)
+│   ├── coinin_cero.py          # /coinin-cero (dashboard, detalle)
+│   ├── analisis.py             # /analisis/<área> (comparativa, productos)
+│   ├── upload.py               # /upload, /upload/premios, /upload/comps, /upload/coinin/mda, /upload/mesas
+│   ├── exportar.py             # /exportar/<módulo> (Exportar a Excel)
+│   └── config.py               # /configuracion (admin: slots, usuarios, jefaturas, categorías)
+├── repositories/               # SQL (una función por consulta)
 │   ├── usuarios_repository.py
 │   ├── getnet_repository.py
 │   ├── premios_repository.py
 │   ├── asistentes_repository.py
-│   ├── home_repository.py
 │   ├── comps_repository.py
+│   ├── coinin_repository.py    # Coin In MDA (tabla coinin)
+│   ├── mesas_repository.py     # Coin In MDJ (tabla mesas)
+│   ├── coinin_cero_repository.py
+│   ├── analisis_repository.py
+│   ├── home_repository.py
 │   ├── upload_repository.py
 │   ├── config_repository.py
-│   └── filtros_sql.py          # FILTRO_ACTIVOS / FILTRO_CON_ASISTENTE (una sola definición)
+│   ├── exportar_repository.py  # Columnas que exporta cada módulo
+│   └── filtros_sql.py          # FILTRO_ACTIVOS, FILTRO_CON_ASISTENTE, agregar_periodo()
 ├── templates/
-│   ├── base.html
-│   ├── login.html
-│   ├── home.html
-│   ├── upload.html
-│   ├── getnet/
-│   │   ├── dashboard.html
-│   │   ├── historico.html
-│   │   ├── record.html
-│   │   └── placeholder.html
-│   ├── premios/
-│   │   ├── dashboard.html
-│   │   ├── historico.html
-│   │   └── record.html
-│   ├── upload_premios.html
-│   ├── config/
-│   │   └── index.html
-│   ├── partials/
-│   │   ├── _header.html
-│   │   └── _filters.html
-│   └── errors/
-│       ├── 404.html
-│       ├── 500.html
-│       └── error.html          # Genérica: 400 (formulario expirado), 413, 503
+│   ├── base.html, login.html, home.html, mi_password.html
+│   ├── upload*.html            # Una página de carga por módulo
+│   ├── getnet/, premios/       # dashboard, historico, record, rendimiento, _submenu
+│   ├── asistentes/             # rendimiento
+│   ├── comps/                  # dashboard, historico, entrega
+│   ├── coinin/                 # dashboard, historico, _submenu
+│   ├── coinin_cero/            # dashboard, detalle, _aviso, _submenu
+│   ├── analisis/               # comparativa, productos, _submenu
+│   ├── config/                 # index
+│   ├── partials/               # _header.html (Cargar / Exportar), _filters.html
+│   └── errors/                 # 404, 500, error.html (400 / 413 / 503)
 ├── static/
-│   ├── css/
-│   │   ├── carbon-theme.css
-│   │   ├── base.css
-│   │   ├── dashboard.css
-│   │   ├── getnet.css
-│   │   ├── config.css
-│   │   └── login.css
+│   ├── css/                    # carbon-theme, base, dashboard, getnet, comps, config, upload, login
 │   └── js/
-│       ├── charts.js           # Chart.js: gráficos del dashboard Getnet
-│       ├── filters.js          # Sidebar de filtros (año/mes)
-│       ├── login.js
+│       ├── charts.js           # Gráficos (Chart.js, en vendor/)
+│       ├── filters.js          # Panel de filtros y confirmación de "Exportar a Excel"
+│       ├── tables.js, comps.js, config.js, login.js
 │       └── upload.js           # Avisa antes de subir un Excel que supera el máximo
 ├── db/
 │   └── schema.sql              # Esquema completo de la base (las 10 tablas)
@@ -282,6 +276,13 @@ reemplazan los repositorios por dobles en memoria.
 | Premios — Record Asistentes (podio, resumen por tipo, transacciones, acumulado) | ✅ Implementado |
 | Premios — Rendimiento (evaluación por asistente: prom./jornada, índice vs equipo, tendencia) | ✅ Implementado |
 | Asistentes — Rendimiento combinado Getnet + Premios (solo cantidades, podio, Top 10 apilado) | ✅ Implementado |
-| COMPS | 📋 Pendiente |
-| CoinIn | 📋 Pendiente |
+| Comps — Carga de Excel (solo estado QUEMADO; rellena Jefaturas) | ✅ Implementado |
+| Comps — Dashboard, Histórico y Entrega por jefatura | ✅ Implementado |
+| Coin In MDA — Carga, Dashboard e Histórico (tabla `coinin`) | ✅ Implementado |
+| Coin In MDJ (Mesas, "Traking SGOS") — Carga, Dashboard e Histórico (tabla `mesas`) | ✅ Implementado |
+| Coin In Cero — cortesías a jugadores sin juego esa jornada (cruce Comps × Coin In × Premios) | ✅ Implementado |
+| Análisis general — Comps vs Coin In por área (MDA / MDJ / MRK / Todos) y preferencias de productos | ✅ Implementado |
+| Exportar a Excel (registros del módulo con los filtros activos, máx. 50.000 filas) | ✅ Implementado |
+| Filas totales (interruptor del panel de filtros: muestra u oculta las filas de total) | ✅ Implementado |
+| Control | 📋 Pendiente de definir (FUNCTIONAL_RULES §14) |
 

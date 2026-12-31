@@ -73,7 +73,10 @@
       <div class="switch-row">
         <span>Filas totales</span>
         <label class="switch">
-          <input type="checkbox" name="filas_totales"
+          {# Oculto + checkbox: apagado envía "off", encendido "off" y "on"
+             (gana el último). Sin parámetro = encendido (core/filtros.py). #}
+          <input type="hidden" name="filas_totales" value="off">
+          <input type="checkbox" name="filas_totales" value="on"
                  {{ 'checked' if filtros.filas_totales else '' }}>
           <span class="slider"></span>
         </label>

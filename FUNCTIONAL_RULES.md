@@ -150,6 +150,25 @@ SGOS_getnet_2026_05_2026-05-29.xlsx
 SGOS_premios_2026_05_2026-05-29.xlsx
 ```
 
+Sin mes: `SGOS_getnet_2026_<fecha>.xlsx`; sin año ni mes: `SGOS_getnet_todos_<fecha>.xlsx`.
+
+### 5.2 Comportamiento implementado
+
+- El botón aparece en Getnet, Premios, Comps, Coin In MDA y Coin In MDJ (en
+  todas sus pestañas). En Resumen, Asistentes, Análisis, Coin In Cero y
+  Configuración no se muestra: no tienen registros propios que exportar.
+- Exporta los **registros** del módulo (una fila por operación, premio,
+  cortesía, jugador-día o sesión) con los filtros activos: año, mes, nombre y
+  nivel, y en Getnet/Premios sin los asistentes inactivos. Son las mismas
+  filas que cuentan los dashboards.
+- Sin año ni mes elegido pide confirmación ("se exportarán TODOS los
+  registros").
+- Máximo **50.000 filas** por archivo (generar el Excel tarda ~6 s cada 25.000
+  filas y el servidor corta a los 30 s). Si se supera, vuelve a la vista con
+  un aviso para filtrar por año y mes. Hoy solo Coin In MDA completo (~180.000
+  filas) lo supera; un mes de Coin In MDA son ~25.000.
+- Los IDs de 21 dígitos (Id Cliente, Player ID) se escriben como texto.
+
 ---
 
 ## 6. Regla de ID único
@@ -357,11 +376,17 @@ El sistema debe enviar a la base de datos solo las columnas necesarias:
 
 El módulo COMPS debe trabajar con **ID único** para evitar registros duplicados.
 
-### 11.2 Datos esperados
+### 11.2 Datos (implementado)
 
-Las columnas definitivas de COMPS deben confirmarse con el archivo final usado por SGOS.
+Excel de COMPS, hoja `RrtIformeGeneral`, encabezado en la fila 8. Columnas
+usadas: Consumo Id, Fecha Real, Cliente Id, Nombre Cliente, Descripcion Cat,
+Descripcion Prod, Micros, Estado, Usuario Id, Nombre.
 
-Hasta que se confirme, la IA debe tratar COMPS con cuidado y no asumir columnas que no estén presentes.
+- Solo se guardan las filas con Estado **QUEMADO**.
+- La Jornada se recalcula desde la hora de Fecha Real (regla global).
+- ID único = **Consumo Id**. Volver a cargar un mes **actualiza** los
+  registros existentes (corrige datos mal leídos).
+- La misma carga agrega a Jefaturas los Usuario Id que aún no existan.
 
 ### 11.3 Métricas esperadas
 
@@ -374,11 +399,7 @@ Hasta que se confirme, la IA debe tratar COMPS con cuidado y no asumir columnas 
 
 ### 11.4 Reglas COMPS pendientes de confirmar
 
-- columnas exactas del Excel;
-- fila de encabezado;
-- fórmula definitiva de ID único;
-- tratamiento de micros;
-- reglas de diferencia o auditoría si aplican.
+- reglas de diferencia o auditoría, si aplican.
 
 ---
 
@@ -396,16 +417,17 @@ Archivo tipo:
 SRW - Coin In & EP
 ```
 
-### 12.3 Reglas pendientes
+### 12.3 Datos (implementado)
 
-Las columnas definitivas para la base de datos deben confirmarse con el Excel final.
-
-Mientras no estén confirmadas, la IA debe:
-
-- no inventar columnas;
-- revisar encabezados reales;
-- documentar columnas detectadas;
-- pedir confirmación antes de guardar estructura definitiva.
+- **Coin In MDA** (tabla `coinin`): reporte agregado por jugador y día. El
+  encabezado se detecta buscando "Gaming Date". Columnas: Gaming Date (es la
+  Jornada), Player ID, Full Name, Player Level, Coin In Amount, Prom Jugado,
+  Total Games played. Celda de monto vacía = 0. ID único = sistema + Jornada
+  + Player ID.
+- **Coin In MDJ** (tabla `mesas`, Excel "Traking SGOS"): una fila por sesión
+  de mesa. Columnas: ID_SESION, ID_CLIENTE, NOMBRE, CATEGORIA, MESA, JUEGO,
+  FECHA_OPERACION (es la Jornada), PUNTOS_OBTENIDOS. Coin In = puntos × 1000.
+  ID único = ID_SESION.
 
 ### 12.3.1 Mesas (Coin In MDJ): sesiones sin tarjeta
 
@@ -426,9 +448,17 @@ tarjeta de jugador**. Esas sesiones llegan con `ID_CLIENTE = 0` ("Cliente NN",
 
 ### 12.4 CoinIn Cero
 
-Una vista **CoinIn Cero** debería mostrar registros donde el valor de Coin In sea cero o cumpla la condición definida por operación.
+Implementado como módulo propio (sin carga: cruza Comps, Coin In y Premios).
 
-La regla exacta de CoinIn Cero debe confirmarse antes de automatizar alertas.
+- **Caso** = un jugador en una Jornada que recibió cortesías quemadas y cuyo
+  Coin In de esa Jornada es 0 **o no aparece** en Coin In (el reporte diario
+  solo trae a quien jugó).
+- Muestra qué jefatura (y de qué área) entregó las cortesías y si el jugador
+  cobró un premio ese mismo día. Sin jefatura = "Auto atención".
+- Cruce: `comps.cliente_id` = `coinin.player_id`; en Premios el cliente viene
+  como `x…x` y se limpia antes de comparar.
+
+Pendiente: si se automatizan alertas a partir de estos casos.
 
 ---
 
@@ -471,6 +501,14 @@ La IA no debe asumir el objetivo final del módulo Control sin confirmación.
 ### 15.1 Filas totales
 
 El control **Filas totales** debe permitir mostrar u ocultar totales en tablas y reportes.
+
+Implementado (31-12-2026): el interruptor del panel de filtros viene
+**encendido** (las pantallas se ven con sus totales). Al apagarlo y aplicar,
+se ocultan las filas de total (pie de tabla) de todas las tablas de la vista;
+las columnas "Total" se mantienen. Hoy hay filas de total en los Históricos,
+Record y Rendimiento de Getnet y Premios, y en Asistentes. Se conserva al
+volver a filtrar; al cambiar de pestaña vuelve a encendido, igual que los
+demás filtros.
 
 Debe aplicar en:
 
@@ -583,13 +621,14 @@ Cuando la IA trabaje en reglas funcionales:
 | Tema | Estado |
 |---|---|
 | Tratamiento exacto de registros entre 08:00 y 09:59 | Pendiente |
-| Columnas definitivas de COMPS | Pendiente |
-| Fórmula definitiva de ID único para COMPS | Pendiente |
-| Columnas definitivas de CoinIn | Pendiente |
-| Regla exacta de CoinIn Cero | Pendiente |
+| Columnas definitivas de COMPS | Definidas por la carga implementada (§11.2) |
+| Fórmula definitiva de ID único para COMPS | Consumo Id (§11.2) |
+| Columnas definitivas de CoinIn | Definidas por la carga implementada (§12.3) |
+| Regla exacta de CoinIn Cero | Implementada (§12.4); pendiente si genera alertas |
 | Objetivo final del módulo Control | Pendiente |
-| Roles y permisos definitivos | Pendiente |
-| Si `Exportar a Excel` exporta siempre vista filtrada o tendrá doble opción | Base definida: exporta filtrado; confirmar si se agrega `Exportar todo` |
+| Roles y permisos definitivos | Pendiente (hoy: usuario y administrador) |
+| Si `Exportar a Excel` exporta siempre vista filtrada o tendrá doble opción | Implementado: exporta filtrado; sin año ni mes exporta todo previa confirmación (§5.2) |
+| Categorías de margen por defecto: ¿reaparecen si un admin las borra? | Pendiente (hoy sí reaparecen al reiniciar; ver DESARROLLO §18.4) |
 
 ---
 

@@ -22,8 +22,11 @@ El flujo general es:
 Archivo Excel  →  Leer y limpiar  →  Guardar en PostgreSQL  →  Mostrar KPIs en el Home
 ```
 
-Habrá tres módulos de datos: **Getnet** (terminado), **Premios** y **COMPS**
-(pendientes). Todos siguen el mismo patrón.
+Módulos de datos: **Getnet**, **Premios**, **Comps**, **Coin In MDA** y
+**Coin In MDJ** (Mesas), todos con su carga de Excel. Sobre ellos se
+construyen las vistas combinadas: **Asistentes**, **Coin In Cero** y
+**Análisis general**. Todos siguen el mismo patrón (carga → repositorio →
+dashboard).
 
 ---
 
@@ -867,8 +870,68 @@ de Comps con lotes de 1000.
 
 ---
 
-## 18. Pendiente
+## 18. Vista, exportación y documentación ✅
 
-- [ ] Módulo **COMPS** (mismo patrón que Getnet / Premios).
-- [ ] Módulo **CoinIn**.
+Revisión del 31-12-2026, sección 6.
+
+### 18.1 Interruptor "Filas totales"
+
+Estaba en el panel de filtros pero no hacía nada. Ahora viene **encendido**
+(las pantallas se ven igual que antes) y al apagarlo se ocultan las filas de
+total (`<tfoot>`) de todas las tablas de la vista: hay 14, en los Históricos,
+Record y Rendimiento de Getnet y Premios y en Asistentes.
+
+Detalle técnico: un checkbox apagado no se envía en el formulario, así que no
+se podría distinguir "apagado" de "primera visita". El panel manda un campo
+oculto `filas_totales=off` y luego el checkbox (`on`); gana el último
+(`leer_filas_totales()` en [core/filtros.py](core/filtros.py)). Sin el
+parámetro = encendido. `base.html` agrega la clase `sin-filas-totales` al
+`<body>` y una regla de CSS oculta los `<tfoot>`.
+
+### 18.2 Exportar a Excel
+
+El botón estaba deshabilitado ("Próximamente"). Ahora exporta los registros
+del módulo con los filtros activos (reglas en FUNCTIONAL_RULES §5):
+
+- [repositories/exportar_repository.py](repositories/exportar_repository.py):
+  columnas por módulo; reutiliza el `_where` de cada repositorio, así que el
+  Excel cuenta lo mismo que la pantalla.
+- [core/excel.py](core/excel.py): `generar_xlsx()` (openpyxl `write_only`,
+  fechas dd-mm-aaaa, miles, IDs como texto).
+- [modules/exportar.py](modules/exportar.py): `/exportar/<módulo>`, cuenta las
+  filas antes de generar y rechaza más de 50.000.
+
+Probado contra la base real (solo lectura): Getnet completo 18.414 filas en
+6,8 s y Premios 2026 9.843 (las mismas cifras de sus dashboards); Mesas 2026
+46.738 filas en 7,4 s; Coin In MDA completo (179.598) se rechaza con aviso y
+un mes (23.798) sale en 3,5 s. Los IDs de 21 dígitos llegan completos como
+texto.
+
+### 18.3 Documentación al día
+
+- README: tabla de módulos (Comps, Coin In MDA/MDJ, Coin In Cero, Análisis,
+  Exportar y Filas totales figuraban como pendientes o no estaban) y árbol del
+  proyecto regenerado desde los archivos reales.
+- FUNCTIONAL_RULES: Comps (§11.2), Coin In y Mesas (§12.3) y Coin In Cero
+  (§12.4) describen las reglas implementadas; §20 actualizado.
+- ARCHITECTURE §13: dónde vive la exportación.
+- Se borraron `templates/getnet/placeholder.html` y
+  `templates/comps/placeholder.html`, que ninguna ruta usaba.
+
+### 18.4 Decisiones abiertas
+
+- **Categorías de margen por defecto.** `config_repository.ensure_schema()`
+  inserta en cada arranque las 6 categorías por defecto (`ON CONFLICT DO
+  NOTHING`): una que un admin borre reaparece con su % por defecto. Propuesta:
+  insertarlas solo si la tabla está vacía y asegurar siempre "Primario".
+- **Índice duplicado** en producción: `DROP INDEX IF EXISTS
+  idx_users_username;` (§17.4).
+
+---
+
+## 19. Pendiente
+
+- [ ] Decidir las dos cuestiones de §18.4.
+- [ ] Módulo **Control**: definir su objetivo (FUNCTIONAL_RULES §14).
+- [ ] Tratamiento de los registros entre 08:00 y 09:59 (FUNCTIONAL_RULES §3.2).
 - [ ] (Opcional) Aviso visual cuando una carga no agrega registros nuevos.

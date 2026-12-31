@@ -15,6 +15,7 @@ from modules.coinin import coinin_bp
 from modules.coinin_cero import coinin_cero_bp
 from modules.comps import comps_bp
 from modules.config import config_bp
+from modules.exportar import exportar_bp, url_exportacion
 from modules.getnet import getnet_bp
 from modules.home import home_bp
 from modules.premios import premios_bp
@@ -60,6 +61,8 @@ def create_app():
     app.register_blueprint(analisis_bp)
     app.register_blueprint(upload_bp)
     app.register_blueprint(config_bp)
+    app.register_blueprint(exportar_bp)
+    app.jinja_env.globals["url_exportacion"] = url_exportacion
 
     # Asegura los esquemas que cada módulo necesita (tablas auxiliares).
     # Si la BD no está disponible al arrancar, no impedimos el inicio, pero

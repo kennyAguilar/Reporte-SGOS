@@ -1,8 +1,9 @@
-"""Módulo Comps — landing de la sección.
+"""Módulo Comps — sub-menú Dashboard | Histórico | Entrega.
 
-Por ahora solo expone una vista placeholder con el header y el panel de filtros,
-de modo que el botón "Cargar Excel" del header funcione contextualmente (apunta a
-la carga de COMPS). El dashboard completo se construirá más adelante.
+- Dashboard: KPIs, cortesías y micros por mes, día de la semana, top de
+  productos y categorías.
+- Histórico: resumen mensual.
+- Entrega:   cortesías por jefatura que las entregó.
 
 El panel de filtros es el mismo que usa el Home, pero su formulario apunta a la
 ruta de este módulo, de modo que al aplicar filtros (o pulsar "Todos") el usuario

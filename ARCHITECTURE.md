@@ -459,7 +459,14 @@ Los roles definitivos deben confirmarse antes de implementarlos.
 
 ## 13. Exportación a Excel
 
-La exportación debe centralizarse en `services/export_service.py`.
+La exportación está centralizada en tres piezas (no hay carpeta `services/`):
+
+- `repositories/exportar_repository.py`: qué columnas exporta cada módulo;
+  reutiliza el `_where` del repositorio del módulo, así que el Excel trae
+  exactamente lo que cuentan sus pantallas;
+- `core/excel.py`: `generar_xlsx()` con openpyxl en modo `write_only`;
+- `modules/exportar.py`: la ruta `/exportar/<módulo>` y `url_exportacion()`,
+  que el header usa para armar el botón con los filtros activos.
 
 Reglas técnicas:
 

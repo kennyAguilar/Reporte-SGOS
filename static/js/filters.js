@@ -22,6 +22,15 @@
     });
   }
 
+  // "Exportar a Excel" sin año ni mes: confirmar antes de exportar todo
+  // (FUNCTIONAL_RULES.md §5). El texto viene del header (data-confirmar).
+  const exportarBtn = document.getElementById("btn-exportar");
+  if (exportarBtn && exportarBtn.dataset.confirmar) {
+    exportarBtn.addEventListener("click", function (evento) {
+      if (!window.confirm(exportarBtn.dataset.confirmar)) evento.preventDefault();
+    });
+  }
+
   // "Ninguno": vacía los campos del formulario sin recargar.
   if (ningunoBtn && form) {
     ningunoBtn.addEventListener("click", function () {

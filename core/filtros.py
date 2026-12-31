@@ -54,6 +54,17 @@ def validar_texto(valor, maximo=NOMBRE_MAX):
     return texto or None
 
 
+def leer_filas_totales():
+    """Interruptor "Filas totales": encendido salvo que el usuario lo apague.
+
+    El formulario manda un campo oculto ``filas_totales=off`` seguido del
+    checkbox (``on``): un checkbox apagado no se envía, así que sin el campo
+    oculto no se distinguiría "apagado" de "primera visita". Gana el último.
+    """
+    valores = request.args.getlist("filas_totales")
+    return not valores or valores[-1] == "on"
+
+
 def _anios_selector(anio, anios_disponibles):
     """Años del selector: los que tienen datos (si se pasa la función) o los últimos 6."""
     anios = (consulta_segura(anios_disponibles) if anios_disponibles else None) or []
@@ -86,7 +97,7 @@ def leer_filtros(anios_disponibles=None, extras=()):
         "anio": anio,
         "mes": mes,
         "nombre": nombre or "",
-        "filas_totales": request.args.get("filas_totales") == "on",
+        "filas_totales": leer_filas_totales(),
     }
     for clave in extras:
         filtros[clave] = validar_texto(request.args.get(clave)) or ""
