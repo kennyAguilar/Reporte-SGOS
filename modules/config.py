@@ -31,6 +31,9 @@ from modules.auth import PASSWORD_MIN, validar_password
 from repositories import config_repository
 
 config_bp = Blueprint("config", __name__, url_prefix="/configuracion")
+
+# Pestañas de la página; cualquier otro ?seccion= cae a la primera.
+SECCIONES = ("slots", "usuarios", "jefaturas", "categorias")
 logger = logging.getLogger(__name__)
 
 
@@ -58,6 +61,8 @@ def index():
     seccion = request.args.get("seccion") or "slots"
     if seccion == "password":
         seccion = "usuarios"
+    if seccion not in SECCIONES:
+        seccion = "slots"
 
     slots = _safe(config_repository.list_slot_attendants)
     usuarios = _safe(config_repository.list_users)

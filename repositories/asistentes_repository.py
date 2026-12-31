@@ -15,15 +15,10 @@ Reglas:
 """
 from core.database import get_connection
 from core.formato import fecha_corta, mes_anio_es, miles, porcentaje, variacion
+from repositories.filtros_sql import FILTRO_ACTIVOS, FILTRO_CON_ASISTENTE
 
 # (clave, tabla). La clave se usa como etiqueta de origen en la unión.
 _FUENTES = (("getnet", "getnet"), ("premios", "premios"))
-
-_FILTRO_ACTIVOS = (
-    "slot_attendant NOT IN "
-    "(SELECT nombre FROM slot_attendants WHERE activo = false)"
-)
-_FILTRO_CON_ASISTENTE = "NULLIF(TRIM(slot_attendant), '') IS NOT NULL"
 
 # Jornadas mínimas para entrar al ranking de promedio por jornada.
 _MIN_JORNADAS_RANKING = 5
@@ -51,8 +46,8 @@ def _where(anio=None, mes=None, nombre=None):
     if nombre:
         filtros.append("slot_attendant ILIKE %s")
         params.append(f"%{nombre}%")
-    filtros.append(_FILTRO_ACTIVOS)
-    filtros.append(_FILTRO_CON_ASISTENTE)
+    filtros.append(FILTRO_ACTIVOS)
+    filtros.append(FILTRO_CON_ASISTENTE)
     return "WHERE " + " AND ".join(filtros), params
 
 

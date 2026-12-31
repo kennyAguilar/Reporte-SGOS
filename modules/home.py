@@ -5,48 +5,24 @@ una tarjeta por módulo con la métrica del último mes y su variación, la
 tendencia de operaciones Getnet + Premios y el estado de la última carga de
 cada módulo. Las consultas viven en repositories/home_repository.py.
 """
-from datetime import datetime
-
-from flask import Blueprint, render_template, request
+from flask import Blueprint, render_template
 
 from core.auth import current_user, login_required
 from core.consultas import consulta_segura as _safe
+from core.filtros import MESES, leer_filtros
 from repositories import home_repository, upload_repository
 
 home_bp = Blueprint("home", __name__)
-
-MESES = [
-    (1, "Enero"), (2, "Febrero"), (3, "Marzo"), (4, "Abril"),
-    (5, "Mayo"), (6, "Junio"), (7, "Julio"), (8, "Agosto"),
-    (9, "Septiembre"), (10, "Octubre"), (11, "Noviembre"), (12, "Diciembre"),
-]
 
 
 @home_bp.route("/")
 @login_required
 def index():
-    anio = request.args.get("anio") or None
-    mes = request.args.get("mes") or None
-    nombre = (request.args.get("nombre") or "").strip() or None
-    filas_totales = request.args.get("filas_totales") == "on"
+    anio, mes, nombre, filtros, anios = leer_filtros(home_repository.get_anios_disponibles)
 
     panel = _safe(home_repository.get_panel, anio, mes, nombre)
     cargas = _safe(home_repository.get_estado_cargas) or []
     ultimo_archivo = _safe(upload_repository.get_ultimo_archivo)
-
-    anios = _safe(home_repository.get_anios_disponibles) or []
-    if not anios:
-        anio_actual = datetime.now().year
-        anios = list(range(anio_actual, anio_actual - 6, -1))
-    if anio and anio.isdigit() and int(anio) not in anios:
-        anios = sorted(anios + [int(anio)], reverse=True)
-
-    filtros = {
-        "anio": anio,
-        "mes": mes,
-        "nombre": nombre or "",
-        "filas_totales": filas_totales,
-    }
 
     return render_template(
         "home.html",

@@ -12,21 +12,9 @@ from core.database import get_connection
 from core.formato import (
     fecha_corta, fecha_hora, mes_anio_es, mes_ingles, miles, pesos, porcentaje, variacion,
 )
+from repositories.filtros_sql import FILTRO_ACTIVOS, FILTRO_CON_ASISTENTE
 
 TABLE = "getnet"
-
-# Excluye de TODAS las estadísticas de Getnet a los slot attendants marcados
-# como inactivos en el apartado de Configuración. Los que no están en la tabla
-# `slot_attendants` se consideran activos por defecto. Se usa NOT EXISTS para
-# que la consulta no falle aunque la tabla aún no exista (LEFT semantics).
-_FILTRO_ACTIVOS = (
-    "slot_attendant NOT IN "
-    "(SELECT nombre FROM slot_attendants WHERE activo = false)"
-)
-
-# Operaciones sin asistente asignado (celda vacía en el Excel). Se excluyen
-# solo de las métricas POR asistente; los totales del dashboard las incluyen.
-_FILTRO_CON_ASISTENTE = "NULLIF(TRIM(slot_attendant), '') IS NOT NULL"
 
 # Etiquetas canónicas de forma de pago. El Excel trae variantes sin tilde o en
 # inglés ("Debito", "DEBIT"); aquí se unifican para la visualización.
@@ -199,9 +187,9 @@ def _where(anio=None, mes=None, nombre=None, solo_con_asistente=False):
     if nombre:
         filtros.append("slot_attendant ILIKE %s")
         params.append(f"%{nombre}%")
-    filtros.append(_FILTRO_ACTIVOS)
+    filtros.append(FILTRO_ACTIVOS)
     if solo_con_asistente:
-        filtros.append(_FILTRO_CON_ASISTENTE)
+        filtros.append(FILTRO_CON_ASISTENTE)
     where = ("WHERE " + " AND ".join(filtros)) if filtros else ""
     return where, params
 

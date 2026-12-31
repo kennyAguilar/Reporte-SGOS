@@ -305,6 +305,7 @@ se ven más oscuras.
 
 El dashboard tiene un panel lateral con filtros de **Año** y **Mes**. Al aplicar,
 todos los gráficos, KPIs y el mapa de calor se recalculan con el rango seleccionado.
+Los filtros se leen y validan en [core/filtros.py](core/filtros.py) (ver §16.2).
 
 ---
 
@@ -322,7 +323,7 @@ todos los gráficos, KPIs y el mapa de calor se recalculan con el rango seleccio
 | KPIs calculados en `get_kpis_dashboard()` | Una sola función de repositorio para las 4 tarjetas; reutiliza `_where()` y los filtros. |
 | Donut de formas de pago con leyenda abajo | La leyenda lateral tapaba el tooltip de Chart.js; colocarla debajo la libera. |
 | Columnas fijas de 5 años en "Total acumulado" | Muestra siempre el rango 2022–2026 aunque no haya datos, para comparar evolución. |
-| `_FILTRO_ACTIVOS` en todas las queries Getnet | Los asistentes desactivados desde Configuración no contaminan ningún gráfico ni ranking. |
+| `FILTRO_ACTIVOS` en todas las queries Getnet, Premios, Asistentes y Home | Los asistentes desactivados desde Configuración no contaminan ningún gráfico ni ranking. |
 
 ---
 
@@ -386,8 +387,10 @@ Ruta: `/configuracion`.
 | Categorías (margen) | % por categoría de jugador. **Primario** es el factor base: no se puede eliminar y cambiar su % pide confirmación. |
 
 Los asistentes inactivos se excluyen en todas las consultas de Getnet, Premios
-**y Asistentes** gracias al filtro `_FILTRO_ACTIVOS` definido en cada
-repositorio. La lista de la pestaña Slots combina los nombres presentes en
+**y Asistentes** (y en las tarjetas del Resumen) gracias al filtro
+`FILTRO_ACTIVOS`, definido una sola vez en
+[repositories/filtros_sql.py](repositories/filtros_sql.py) (ver §16.1).
+La lista de la pestaña Slots combina los nombres presentes en
 `getnet` ∪ `premios`.
 
 Si alguna consulta falla (BD caída o esquema incompleto), la página muestra un
@@ -735,7 +738,62 @@ lectura" y no por error de sintaxis).
 
 ---
 
-## 16. Pendiente
+## 16. Mantenibilidad: una sola definición de cada regla ✅
+
+Revisión del 31-12-2026, sección 5. Lo que podía dar cifras distintas entre
+pantallas, unificado.
+
+### 16.1 Filtro de asistentes activos ([repositories/filtros_sql.py](repositories/filtros_sql.py))
+
+Había 4 copias del filtro que excluye a los asistentes inactivos, y no eran
+iguales: Getnet, Asistentes y el Resumen usaban
+`slot_attendant NOT IN (SELECT nombre ...)` y Premios
+`COALESCE(slot_attendant, '') NOT IN (...)`. En SQL, `NULL NOT IN (...)` no es
+verdadero sino NULL, así que una operación con asistente NULL **contaba en
+Premios y desaparecía de Getnet, de Asistentes y del Resumen**.
+
+Medido en la base real (solo lectura, 31-12-2026): 0 filas con asistente NULL
+o vacío en `getnet` (31.086) y `premios` (16.500); ambas variantes daban las
+mismas cifras (Getnet 18.414 filas activas, Premios 9.843). La carga guarda la
+celda vacía como `''`, nunca NULL, por eso no había ocurrido.
+
+Ahora hay una sola definición, la de `COALESCE`, que cumple la regla ya
+documentada: las filas sin asistente siguen contando en los totales y solo se
+excluyen de las métricas por asistente (`FILTRO_CON_ASISTENTE`, también
+unificado). No cambió ninguna cifra.
+
+### 16.2 Filtros de la URL ([core/filtros.py](core/filtros.py))
+
+`MESES` estaba copiado en 8 vistas y `_contexto_filtros` en 7 (más el Home
+con el mismo código dentro de la ruta). Ahora hay un solo `MESES` y una sola
+`leer_filtros()`; cada módulo deja un `_contexto_filtros` de una línea que
+indica de dónde salen los años del selector y sus filtros extra (`nivel` en
+Coin In, `area` en Coin In Cero).
+
+`leer_filtros()` valida lo que viene en la URL:
+
+| Filtro | Válido | Si no es válido |
+|---|---|---|
+| `anio` | entero entre 2000 y 2100 | se ignora (= "Todos") |
+| `mes` | 1 a 12 (`03` se normaliza a `3`) | se ignora (= "Todos") |
+| `nombre`, `nivel`, `area` | texto, recortado a 100 caracteres | vacío = sin filtro |
+
+Antes, `?anio=abc` llegaba a los repositorios: cada consulta fallaba en
+`int(anio)`, la página salía vacía como si no hubiera datos y el log se llenaba
+con una traza por sección. En Configuración, un `?seccion=` desconocido dejaba
+la página sin contenido; ahora cae a "Slots activos".
+
+### 16.3 Cómo probarlo
+
+[tests/test_filtros.py](tests/test_filtros.py) cubre los validadores, que
+Getnet, Premios, Asistentes y el Resumen usan la misma regla de activos, y que
+`/getnet/?anio=abc&mes=13` carga y llama a los repositorios sin año ni mes.
+Además se cargaron las 28 páginas GET con la base bloqueada, con filtros
+normales y con valores raros: todas responden 200/302.
+
+---
+
+## 17. Pendiente
 
 - [ ] Módulo **COMPS** (mismo patrón que Getnet / Premios).
 - [ ] Módulo **CoinIn**.

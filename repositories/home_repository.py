@@ -28,6 +28,7 @@ from datetime import date, timedelta
 
 from core.database import get_connection
 from core.formato import fecha_corta, fecha_hora, mes_anio_es, miles, pesos, variacion
+from repositories.filtros_sql import FILTRO_ACTIVOS
 
 UMBRAL_DIAS = 7
 
@@ -44,9 +45,7 @@ MODULOS = [
         "unidad": "operaciones",
         "nombre_sql": "slot_attendant ILIKE %s",
         "nombre_desc": "asistente",
-        "extra_where": (
-            "slot_attendant NOT IN (SELECT nombre FROM slot_attendants WHERE activo = false)"
-        ),
+        "extra_where": FILTRO_ACTIVOS,
         "url": "getnet.dashboard",
         "url_carga": "upload.upload",
         "upload_tipo": "getnet",
@@ -66,10 +65,7 @@ MODULOS = [
         "nombre_sql": "(slot_attendant ILIKE %s OR cliente ILIKE %s)",
         "nombre_params": 2,
         "nombre_desc": "asistente o cliente",
-        "extra_where": (
-            "COALESCE(slot_attendant, '') NOT IN "
-            "(SELECT nombre FROM slot_attendants WHERE activo = false)"
-        ),
+        "extra_where": FILTRO_ACTIVOS,
         "url": "premios.dashboard",
         "url_carga": "upload.upload_premios",
         "upload_tipo": "premios",

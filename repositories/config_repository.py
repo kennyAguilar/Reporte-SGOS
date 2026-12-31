@@ -7,7 +7,7 @@ Cubre cuatro áreas:
    - Los nombres salen de DISTINCT slot_attendant de `getnet` ∪ `premios`.
    - Un attendant que no está en la tabla se considera ACTIVO por defecto.
    - Getnet, Premios y Asistentes excluyen de sus estadísticas SOLO los
-     marcados como inactivos (constante `_FILTRO_ACTIVOS` en cada repositorio).
+     marcados como inactivos (constante `FILTRO_ACTIVOS` de repositories/filtros_sql.py).
 
 2. Gestión de usuarios: listar, crear, activar/desactivar, cambiar rol,
    eliminar y restablecer contraseñas. `users.activo = false` bloquea el login.

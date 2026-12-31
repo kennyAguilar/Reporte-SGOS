@@ -25,6 +25,7 @@ from core.formato import (
     porcentaje,
     variacion,
 )
+from repositories.filtros_sql import FILTRO_ACTIVOS, FILTRO_CON_ASISTENTE
 
 from psycopg2.extras import execute_values
 
@@ -34,18 +35,6 @@ TABLE = "premios"
 # El texto debe coincidir exactamente con el del Excel.
 TIPOS_PREMIOS = ("Jackpot HP", "Progressive Jackpot HP")
 _FILTRO_TIPOS = "tipo_de_pago IN ('Jackpot HP', 'Progressive Jackpot HP')"
-
-# Excluye a los slot attendants marcados como inactivos en Configuración (misma
-# regla que Getnet). Las filas sin asistente (NULL o vacío) NO se excluyen aquí:
-# siguen contando en los totales del dashboard.
-_FILTRO_ACTIVOS = (
-    "COALESCE(slot_attendant, '') NOT IN "
-    "(SELECT nombre FROM slot_attendants WHERE activo = false)"
-)
-
-# Operaciones sin asistente asignado. Se excluyen solo de las métricas POR
-# asistente (Record y Rendimiento).
-_FILTRO_CON_ASISTENTE = "NULLIF(TRIM(slot_attendant), '') IS NOT NULL"
 
 # Orden de horas dentro de una Jornada (10:00 -> 08:00). Se excluye la hora 9.
 HORAS_JORNADA = list(range(10, 24)) + list(range(0, 9))
@@ -229,9 +218,9 @@ def _where(anio=None, mes=None, nombre=None, solo_con_asistente=False):
         filtros.append("(slot_attendant ILIKE %s OR cliente ILIKE %s)")
         params.append(f"%{nombre}%")
         params.append(f"%{nombre}%")
-    filtros.append(_FILTRO_ACTIVOS)
+    filtros.append(FILTRO_ACTIVOS)
     if solo_con_asistente:
-        filtros.append(_FILTRO_CON_ASISTENTE)
+        filtros.append(FILTRO_CON_ASISTENTE)
     where = ("WHERE " + " AND ".join(filtros)) if filtros else ""
     return where, params
 

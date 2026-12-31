@@ -10,49 +10,18 @@
 Esta página fija `active="premios"`, de modo que el header sabe en qué módulo
 estás y el botón "Cargar Excel" apunta a la carga de Premios (/upload/premios).
 """
-from datetime import datetime
-
-from flask import Blueprint, render_template, request
+from flask import Blueprint, render_template
 
 from core.auth import current_user, login_required
 from core.consultas import consulta_segura as _safe
+from core.filtros import MESES, leer_filtros
 from repositories import premios_repository, upload_repository
 
 premios_bp = Blueprint("premios", __name__, url_prefix="/premios")
 
-MESES = [
-    (1, "Enero"), (2, "Febrero"), (3, "Marzo"), (4, "Abril"),
-    (5, "Mayo"), (6, "Junio"), (7, "Julio"), (8, "Agosto"),
-    (9, "Septiembre"), (10, "Octubre"), (11, "Noviembre"), (12, "Diciembre"),
-]
-
 
 def _contexto_filtros():
-    """Lee los filtros de la URL y arma el contexto común de las vistas Premios.
-
-    El selector de año ofrece los años que realmente tienen datos; si la base
-    aún está vacía (o falla), cae a los últimos 6 años como antes.
-    """
-    anio = request.args.get("anio") or None
-    mes = request.args.get("mes") or None
-    nombre = (request.args.get("nombre") or "").strip() or None
-    filas_totales = request.args.get("filas_totales") == "on"
-
-    anios = _safe(premios_repository.get_anios_disponibles) or []
-    if not anios:
-        anio_actual = datetime.now().year
-        anios = list(range(anio_actual, anio_actual - 6, -1))
-    # Mantiene visible un año pedido por URL aunque no tenga datos.
-    if anio and anio.isdigit() and int(anio) not in anios:
-        anios = sorted(anios + [int(anio)], reverse=True)
-
-    filtros = {
-        "anio": anio,
-        "mes": mes,
-        "nombre": nombre or "",
-        "filas_totales": filas_totales,
-    }
-    return anio, mes, nombre, filtros, anios
+    return leer_filtros(premios_repository.get_anios_disponibles)
 
 
 @premios_bp.route("/")

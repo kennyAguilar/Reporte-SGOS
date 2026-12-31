@@ -11,40 +11,18 @@ La cortesía se atribuye al área por la jefatura que la entregó
 (comps.usuario_id -> jefaturas.area), así que un área sin jefaturas
 configuradas no mostrará datos aunque haya cortesías cargadas.
 """
-from datetime import datetime
-
-from flask import Blueprint, redirect, render_template, request, url_for
+from flask import Blueprint, redirect, render_template, url_for
 
 from core.auth import current_user, login_required
 from core.consultas import consulta_segura as _safe
+from core.filtros import MESES, leer_filtros
 from repositories import analisis_repository
 
 analisis_bp = Blueprint("analisis", __name__, url_prefix="/analisis")
 
-MESES = [
-    (1, "Enero"), (2, "Febrero"), (3, "Marzo"), (4, "Abril"),
-    (5, "Mayo"), (6, "Junio"), (7, "Julio"), (8, "Agosto"),
-    (9, "Septiembre"), (10, "Octubre"), (11, "Noviembre"), (12, "Diciembre"),
-]
-
 
 def _contexto_filtros():
-    """Lee los filtros de la URL y arma el contexto común de las vistas."""
-    anio = request.args.get("anio") or None
-    mes = request.args.get("mes") or None
-    nombre = (request.args.get("nombre") or "").strip() or None
-    filas_totales = request.args.get("filas_totales") == "on"
-
-    anio_actual = datetime.now().year
-    anios = list(range(anio_actual, anio_actual - 6, -1))
-
-    filtros = {
-        "anio": anio,
-        "mes": mes,
-        "nombre": nombre or "",
-        "filas_totales": filas_totales,
-    }
-    return anio, mes, nombre, filtros, anios
+    return leer_filtros()
 
 
 def _tabs(area_actual, seccion, filtros):

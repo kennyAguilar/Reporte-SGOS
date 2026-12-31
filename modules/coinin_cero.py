@@ -8,22 +8,16 @@ Responde tres cosas de una sola vista:
 No tiene carga propia: se alimenta de los módulos Comps, Coin In y Premios
 (ver repositories/coinin_cero_repository.py para las llaves del cruce).
 """
-from datetime import datetime
-
-from flask import Blueprint, render_template, request, url_for
+from flask import Blueprint, render_template, url_for
 
 from core.auth import current_user, login_required
 from core.consultas import consulta_segura as _safe
+from core.filtros import MESES, leer_filtros
 from core.formato import miles, pesos
 from repositories import coinin_cero_repository, config_repository
 
 coinin_cero_bp = Blueprint("coinin_cero", __name__, url_prefix="/coinin-cero")
 
-MESES = [
-    (1, "Enero"), (2, "Febrero"), (3, "Marzo"), (4, "Abril"),
-    (5, "Mayo"), (6, "Junio"), (7, "Julio"), (8, "Agosto"),
-    (9, "Septiembre"), (10, "Octubre"), (11, "Noviembre"), (12, "Diciembre"),
-]
 
 # Orden de presentación del Detalle cuando no hay un área filtrada: MDA, MDJ y
 # MRK primero (orden pedido por el usuario); cualquier otra área (incluida
@@ -35,24 +29,8 @@ _ORDEN_AREAS = ["MDA", "MDJ", "MRK"]
 _AREAS_CON_COIN_IN = ("MDA", "MDJ")
 
 def _contexto_filtros():
-    """Lee los filtros de la URL y arma el contexto común de las vistas."""
-    anio = request.args.get("anio") or None
-    mes = request.args.get("mes") or None
-    nombre = (request.args.get("nombre") or "").strip() or None
-    area = (request.args.get("area") or "").strip() or None
-    filas_totales = request.args.get("filas_totales") == "on"
-
-    anio_actual = datetime.now().year
-    anios = list(range(anio_actual, anio_actual - 6, -1))
-
-    filtros = {
-        "anio": anio,
-        "mes": mes,
-        "nombre": nombre or "",
-        "area": area or "",
-        "filas_totales": filas_totales,
-    }
-    return anio, mes, nombre, area, filtros, anios
+    anio, mes, nombre, filtros, anios = leer_filtros(extras=("area",))
+    return anio, mes, nombre, filtros["area"] or None, filtros, anios
 
 
 @coinin_cero_bp.route("/")

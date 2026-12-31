@@ -225,6 +225,10 @@ Responsables de:
 
 No deben contener procesamiento pesado de Excel ni SQL complejo.
 
+Los filtros del panel (año, mes, nombre...) se leen **siempre** con
+`core/filtros.py` (`leer_filtros()`, que los valida) y la lista de meses es
+`core.filtros.MESES`; no se copian en cada módulo.
+
 ### 7.2 Services
 
 Responsables de:
@@ -246,6 +250,11 @@ Responsables de:
 - búsqueda por filtros;
 - consultas de KPIs;
 - acceso a Neon.tech / PostgreSQL.
+
+Un fragmento de SQL que expresa una regla de negocio usada por varios
+repositorios (por ejemplo, excluir asistentes inactivos) se define una sola
+vez en `repositories/filtros_sql.py`. Dos copias de la misma regla terminan
+divergiendo y las pantallas muestran cifras distintas.
 
 ### 7.4 Templates
 

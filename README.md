@@ -25,6 +25,7 @@ Aplicación web interna para procesar, analizar y visualizar reportes de operaci
 │   ├── limite_login.py         # Bloqueo tras 5 intentos de login fallidos
 │   ├── logs.py                 # Configuración del logging (stderr, LOG_LEVEL)
 │   ├── consultas.py            # consulta_segura(): la consulta falla -> sección vacía + log
+│   ├── filtros.py              # MESES y leer_filtros(): filtros de la URL validados
 │   ├── database.py             # get_connection() → Neon PostgreSQL
 │   ├── formato.py              # Helpers de formato (pesos, fechas)
 │   └── sgos_parse.py           # Limpieza y normalización de Excel
@@ -44,7 +45,8 @@ Aplicación web interna para procesar, analizar y visualizar reportes de operaci
 │   ├── home_repository.py
 │   ├── comps_repository.py
 │   ├── upload_repository.py
-│   └── config_repository.py
+│   ├── config_repository.py
+│   └── filtros_sql.py          # FILTRO_ACTIVOS / FILTRO_CON_ASISTENTE (una sola definición)
 ├── templates/
 │   ├── base.html
 │   ├── login.html

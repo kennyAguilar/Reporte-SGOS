@@ -110,6 +110,22 @@ Esta regla aplica a:
 Por defecto, los filtros deben afectar la vista actual.  
 Si la vista muestra datos consolidados, los filtros deben aplicarse sobre todos los módulos visibles dentro de esa vista.
 
+### 4.4 Valores no válidos en los filtros
+
+Un valor que no tiene sentido en la URL (año que no es un número entre 2000 y
+2100, mes fuera de 1–12) se ignora y equivale a **Todos**, que es lo que
+muestra el selector. Nunca debe dar error ni dejar la página vacía.
+
+### 4.5 Asistentes inactivos y filas sin asistente
+
+- Los slot attendants marcados como inactivos en Configuración se excluyen de
+  **todas** las cifras de Getnet, Premios, Asistentes y el Resumen.
+- Las operaciones sin asistente (celda vacía) **no** se excluyen: cuentan en
+  los totales. Solo quedan fuera de las métricas por asistente (Record,
+  Rendimiento, Asistentes).
+- La regla es la misma en todas las pantallas (una sola definición en
+  `repositories/filtros_sql.py`).
+
 ---
 
 ## 5. Exportación a Excel
