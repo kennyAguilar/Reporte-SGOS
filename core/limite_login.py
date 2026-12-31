@@ -7,12 +7,12 @@ ser viable (unos pocos intentos cada 15 minutos).
 
 Decisiones:
 - La clave es el nombre de usuario (en minúsculas), no la IP: detrás de
-  Cloudflare y Render la IP del cliente no es confiable (llega la del proxy o
-  se puede falsear con cabeceras).
+  Cloudflare y del proxy del hosting (Seenode / Render) la IP del cliente no
+  es confiable (llega la del proxy o se puede falsear con cabeceras).
 - Se aplica igual a usuarios que no existen, así el bloqueo no delata qué
   nombres de usuario son reales.
-- Vive en la memoria de cada proceso: con `gunicorn --workers 2` el límite
-  efectivo es el doble y se reinicia en cada deploy. Basta para frenar la
+- Vive en la memoria de cada proceso: con N workers de gunicorn el límite
+  efectivo se multiplica por N, y se reinicia en cada deploy. Basta para frenar la
   fuerza bruta sin agregar tablas ni dependencias.
 """
 import threading

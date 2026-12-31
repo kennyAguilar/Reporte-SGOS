@@ -582,10 +582,10 @@ entorno con valores por defecto seguros (ver `.env.example`).
 mayúsculas) durante 15 minutos; mientras dure, ni se revisa la contraseña. Se
 aplica también a nombres que no existen, para no delatar cuáles son reales.
 
-- La clave es el usuario y no la IP: detrás de Cloudflare y Render la IP no es
-  confiable.
-- Vive en la memoria del proceso: con `gunicorn --workers 2` el límite real es
-  hasta el doble, y se reinicia en cada deploy. Es suficiente para frenar la
+- La clave es el usuario y no la IP: detrás de Cloudflare y del proxy del
+  hosting (Seenode / Render) la IP no es confiable.
+- Vive en la memoria del proceso: con N workers de gunicorn el límite real se
+  multiplica por N, y se reinicia en cada deploy. Es suficiente para frenar la
   fuerza bruta sin agregar tablas.
 
 ### 14.3 Cabeceras HTTP y páginas de error ([core/seguridad.py](core/seguridad.py))

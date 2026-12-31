@@ -88,7 +88,8 @@ def create_app():
 app = create_app()
 
 if __name__ == "__main__":
-    # Servidor de desarrollo (en producción se usa gunicorn, ver render.yaml).
+    # Servidor de desarrollo. En producción (Seenode; Render como respaldo,
+    # ver render.yaml) se arranca con gunicorn.
     # Por defecto escucha en la red local (acceso desde otros equipos, ver
     # README). El depurador interactivo de Werkzeug permite ejecutar código
     # Python desde el navegador, así que solo se activa si el servidor escucha

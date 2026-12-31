@@ -174,7 +174,8 @@ $env:HOST = "127.0.0.1"; .\.venv\Scripts\python.exe app.py
 > Al desplegar este cambio todos los usuarios deben iniciar sesión una vez más
 > (las sesiones anteriores no tienen la huella de contraseña). Si la CSP
 > bloqueara algo en producción (errores en la consola del navegador), define
-> `CSP_MODO=report` en Render mientras se corrige.
+> `CSP_MODO=report` en las variables de entorno de Seenode (y de Render si se
+> usa) mientras se corrige.
 
 ## Base de datos
 
