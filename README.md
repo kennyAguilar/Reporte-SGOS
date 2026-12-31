@@ -80,7 +80,9 @@ Aplicación web interna para procesar, analizar y visualizar reportes de operaci
 │       ├── filters.js          # Sidebar de filtros (año/mes)
 │       ├── login.js
 │       └── upload.js           # Avisa antes de subir un Excel que supera el máximo
+├── tests/                      # Pruebas automáticas (unittest, sin tocar la base real)
 ├── set_password.py             # Utilidad: restablecer contraseña de usuario
+├── normalizar_ids_premios.py   # Utilidad: quitar el ".0" de los id_unico de Premios
 ├── requirements.txt
 ├── .env.example
 └── .gitignore
@@ -196,6 +198,27 @@ La aplicación usa Neon.tech (PostgreSQL serverless). La tabla principal de usua
 ```powershell
 .\.venv\Scripts\python.exe set_password.py
 ```
+
+### Normalizar los id_unico de Premios
+
+Hasta el 31-12-2026 algunos `id_unico` de Premios se guardaban como
+`123456.0`, lo que permitía duplicados (ver DESARROLLO.md §11.1). Sin
+argumentos el script **solo informa**; con `--aplicar` corrige, pidiendo
+confirmación:
+
+```powershell
+.\.venv\Scripts\python.exe normalizar_ids_premios.py
+.\.venv\Scripts\python.exe normalizar_ids_premios.py --aplicar
+```
+
+## Pruebas
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -v
+```
+
+No necesitan base de datos: vacían `DATABASE_URL`, bloquean la conexión real y
+reemplazan los repositorios por dobles en memoria.
 
 ## Módulos planificados
 

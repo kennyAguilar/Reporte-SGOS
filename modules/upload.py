@@ -18,6 +18,7 @@ from core.sgos_parse import (
     construir_id_unico_comps,
     construir_id_unico_mesas,
     construir_id_unico_premios,
+    es_vacio,
     limpiar_consumo_id,
     limpiar_entero_opcional,
     limpiar_id_cliente,
@@ -32,6 +33,7 @@ from core.sgos_parse import (
     normalizar_jornada,
     normalizar_maquina,
     normalizar_voucher,
+    numero_sin_precision,
     parsear_fecha,
 )
 from repositories import (
@@ -128,11 +130,13 @@ COLUMNAS_REQUERIDAS_MESAS = [
 
 
 def _fila_vacia(fila):
-    """True si toda la fila viene vacía (se ignora)."""
-    return all(
-        (valor is None) or (isinstance(valor, float) and pd.isna(valor))
-        for valor in fila.values()
-    )
+    """True si toda la fila viene vacía (se ignora).
+
+    Usa `es_vacio`, que también reconoce NaT (fecha vacía) y textos en blanco:
+    antes una fila vacía con una columna de fecha o de ID contaba como "fila
+    con error".
+    """
+    return all(es_vacio(valor) for valor in fila.values())
 
 
 def _normalizar_columnas(df):
@@ -142,22 +146,60 @@ def _normalizar_columnas(df):
 
 
 def _valor_a_texto(valor):
-    """Convierte una celda a texto sin pasar por float."""
+    """Converter de las columnas de ID: deja la celda como texto.
+
+    Un texto se devuelve tal cual y un número exacto (<= 15 dígitos) sin el
+    ".0". Un número MÁS grande no se convierte: Excel ya perdió sus últimos
+    dígitos y pasarlo a texto lo haría parecer un ID válido. Se devuelve como
+    número para que `_rechazar_ids_numericos` rechace el archivo.
+    """
     if valor is None:
         return ""
+    if numero_sin_precision(valor):
+        return valor
     if isinstance(valor, float):
         return str(int(valor)) if valor.is_integer() else str(valor)
     return str(valor).strip()
 
 
+def _rechazar_ids_numericos(df, columna, primera_fila_excel):
+    """Mensaje de error si la columna de ID trae números con dígitos perdidos.
+
+    El Excel original trae los ID de 21 dígitos como TEXTO y se cargan bien.
+    Si alguien convierte la columna a número, Excel conserva solo 15 dígitos e
+    inventa el resto, y el ID resultante parece real. En ese caso se rechaza el
+    archivo COMPLETO (no solo esas filas, para no dejar el mes a medias).
+    Cambiar el formato a texto después no recupera los dígitos: hay que volver
+    a descargar el original.
+
+    `primera_fila_excel` es el número de fila del Excel que corresponde al
+    índice 0 del DataFrame. Devuelve None si la columna está bien.
+    """
+    filas = [
+        indice + primera_fila_excel
+        for indice, valor in df[columna].items()
+        if numero_sin_precision(valor)
+    ]
+    if not filas:
+        return None
+    ejemplos = ", ".join(str(f) for f in filas[:5]) + (", …" if len(filas) > 5 else "")
+    return (
+        f"No se cargó el archivo: la columna «{columna}» viene como número y "
+        f"Excel perdió dígitos de los ID ({len(filas)} fila(s): {ejemplos}). "
+        "Vuelve a descargar el Excel original y cárgalo sin convertir esa "
+        "columna a número."
+    )
+
+
 def _converters_texto(archivo, columnas, **opciones_lectura):
     """Arma el `converters` que obliga a leer ciertas columnas como texto.
 
-    Los ID de tarjeta tienen 21 dígitos y NO caben en int64, así que pandas los
-    infiere como float y terminan guardados en notación científica
-    ('3.0172e+20'), perdiendo dígitos de forma irreversible. Con un converter,
-    pandas entrega el valor tal cual lo lee openpyxl (int exacto) y solo lo
-    pasamos a texto.
+    Los ID de tarjeta tienen 21 dígitos. Sin converter, pandas los lee como
+    float y quedan en notación científica ('3.0172e+20'). Con el converter,
+    pandas entrega la celda tal cual: si el Excel la trae como texto (lo
+    normal), llega exacta. Si la trae como número, los dígitos ya se perdieron
+    en el propio Excel; `_valor_a_texto` la deja como número y la carga se
+    rechaza con `_rechazar_ids_numericos`.
 
     Lee primero solo los encabezados para resolver el nombre real de cada
     columna (pueden traer saltos de línea) y deja el archivo rebobinado.
@@ -221,6 +263,12 @@ def upload():
             "Faltan columnas requeridas en el Excel: " + ", ".join(faltantes),
             "error",
         )
+        return redirect(url_for("upload.upload"))
+
+    # 3b) Rechazar el archivo si el Id Cliente viene como número (dígitos perdidos).
+    rechazo = _rechazar_ids_numericos(df, "Id Cliente", 3)
+    if rechazo:
+        flash(rechazo, "error")
         return redirect(url_for("upload.upload"))
 
     # 4) Recorrer filas, limpiar y transformar.
@@ -478,6 +526,12 @@ def upload_comps():
         )
         return redirect(url_for("upload.upload_comps"))
 
+    # 3b) Rechazar el archivo si el Cliente Id viene como número (dígitos perdidos).
+    rechazo = _rechazar_ids_numericos(df, "Cliente Id", HEADER_COMPS + 2)
+    if rechazo:
+        flash(rechazo, "error")
+        return redirect(url_for("upload.upload_comps"))
+
     # 4) Recorrer filas, filtrar QUEMADO, limpiar y transformar.
     filas = []
     pares_jefaturas = []  # (usuario_id, nombre) para rellenar jefaturas
@@ -670,6 +724,12 @@ def upload_coinin(sistema):
         )
         return redirect(url_for("upload.upload_coinin", sistema=clave))
 
+    # 3b) Rechazar el archivo si el Player ID viene como número (dígitos perdidos).
+    rechazo = _rechazar_ids_numericos(df, cols["Player ID"], fila_encabezado + 2)
+    if rechazo:
+        flash(rechazo, "error")
+        return redirect(url_for("upload.upload_coinin", sistema=clave))
+
     # 4) Recorrer filas, limpiar y transformar.
     filas = []
     procesados = 0
@@ -793,6 +853,12 @@ def upload_mesas():
             "Faltan columnas requeridas en el Excel: " + ", ".join(faltantes),
             "error",
         )
+        return redirect(url_for("upload.upload_mesas"))
+
+    # 3b) Rechazar el archivo si el ID_CLIENTE viene como número (dígitos perdidos).
+    rechazo = _rechazar_ids_numericos(df, cols["ID_CLIENTE"], 2)
+    if rechazo:
+        flash(rechazo, "error")
         return redirect(url_for("upload.upload_mesas"))
 
     # 4) Recorrer filas, limpiar y transformar.

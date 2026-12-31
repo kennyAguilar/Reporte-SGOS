@@ -10,14 +10,47 @@ Reglas de negocio (acordadas con el usuario):
 - El id_unico evita duplicados y debe ser ESTABLE: si se sube el mismo Excel
   otra vez, debe generar exactamente el mismo id_unico.
 """
+import numbers
 from datetime import date, datetime, timedelta
 
 import pandas as pd
 
+# Excel guarda los números con 15 dígitos significativos exactos. Un número
+# más grande (como los ID de tarjeta de 21 dígitos) pierde los últimos dígitos
+# AL GUARDARSE en el propio Excel, antes de llegar a SGOS: no hay forma de
+# recuperarlos, solo de rechazarlos.
+LIMITE_NUMERO_EXACTO_EXCEL = 10**15
 
-def _es_vacio(valor):
-    """True si el valor es None o NaN (celda vacía de pandas)."""
-    return valor is None or (isinstance(valor, float) and pd.isna(valor))
+
+def es_vacio(valor):
+    """True si la celda está vacía.
+
+    Cubre todo lo que pandas usa como "vacío": None, NaN, NaT (fecha vacía en
+    una columna de fechas) y pd.NA, además de un texto en blanco. Antes NaT no
+    se reconocía: pasaba como una fecha válida y rompía la carga completa al
+    insertar en la base.
+    """
+    if valor is None:
+        return True
+    if isinstance(valor, str):
+        return not valor.strip()
+    try:
+        return bool(pd.isna(valor))
+    except (TypeError, ValueError):  # listas u objetos raros: no es una celda vacía
+        return False
+
+
+def numero_sin_precision(valor):
+    """True si `valor` es un NÚMERO demasiado grande para que Excel lo guarde exacto.
+
+    Es lo que ocurre cuando una columna de ID que viene como texto se convierte
+    a número: Excel conserva 15 dígitos y "inventa" el resto. El resultado
+    parece un ID real (ej: 301520020100798342607 -> 301520020100798283776), por
+    eso hay que rechazarlo y no convertirlo a texto.
+    """
+    if isinstance(valor, bool) or not isinstance(valor, numbers.Real) or es_vacio(valor):
+        return False
+    return abs(valor) >= LIMITE_NUMERO_EXACTO_EXCEL
 
 
 def limpiar_texto(valor):
@@ -25,7 +58,7 @@ def limpiar_texto(valor):
 
     Una celda vacía se devuelve como cadena vacía ("").
     """
-    if _es_vacio(valor):
+    if es_vacio(valor):
         return ""
     return str(valor).strip()
 
@@ -37,10 +70,8 @@ def limpiar_id_cliente(valor):
     porque Excel la usa para forzar que el número se trate como texto.
     Quitamos esa comilla inicial y los espacios.
 
-    Ver `_texto_id_grande`: si el valor llegó como float significa que el
-    Excel lo entregó como número (no como texto) y pandas ya le truncó los
-    dígitos (un float64 solo guarda ~15-17 dígitos exactos; el Id Cliente
-    tiene 21). Se prefiere fallar la fila antes que guardar un ID corrupto.
+    Ver `_texto_id_grande`: si el Id Cliente llegó como número grande, Excel
+    ya perdió dígitos y la fila se rechaza antes que guardar un ID corrupto.
     """
     return _texto_id_grande(valor, "Id Cliente")
 
@@ -48,22 +79,29 @@ def limpiar_id_cliente(valor):
 def _texto_id_grande(valor, campo):
     """Convierte un ID de tarjeta/jugador a texto sin arriesgar pérdida de dígitos.
 
-    Estos ID tienen ~21 dígitos y NO caben en un float64 (que solo preserva
-    15-17 dígitos exactos). Si en algún punto el Excel se leyó sin forzar la
-    columna a texto, pandas entrega un float ya truncado (ej: 3.0172e+20) y
-    seguir adelante guardaría ese ID corrupto en la base para siempre. Por eso
-    esta función RECHAZA el valor (ValueError) en vez de "limpiarlo": la fila se
-    reporta como error en la carga en lugar de corromper el dato en silencio.
+    Estos ID tienen ~21 dígitos y solo llegan exactos si el Excel trae la
+    columna como TEXTO. Si llega como número de más de 15 dígitos
+    (`numero_sin_precision`), los últimos dígitos ya son inventados y
+    seguir adelante guardaría un ID falso para siempre. Por eso esta función
+    RECHAZA el valor (ValueError) en vez de "limpiarlo". Las cargas además
+    rechazan el archivo completo antes de llegar aquí (modules/upload.py,
+    `_rechazar_ids_numericos`); esto es la segunda barrera.
+
+    Un número pequeño (<= 15 dígitos) sí es exacto y se acepta sin el ".0".
     """
-    if _es_vacio(valor):
+    if es_vacio(valor):
         return ""
-    if isinstance(valor, float):
+    if numero_sin_precision(valor):
         raise ValueError(
-            f"{campo} llegó como número decimal ({valor!r}); el Excel debe "
-            "traer esta columna como texto o se pierden dígitos."
+            f"{campo} llegó como número y Excel perdió dígitos ({valor!r}); "
+            "el Excel debe traer esta columna como texto."
         )
-    if isinstance(valor, int):
-        return str(valor)
+    if isinstance(valor, numbers.Integral) and not isinstance(valor, bool):
+        return str(int(valor))
+    if isinstance(valor, float):
+        if not valor.is_integer():
+            raise ValueError(f"{campo} no es un número entero: {valor!r}")
+        return str(int(valor))
     texto = str(valor).strip()
     if texto.startswith("'"):
         texto = texto[1:]
@@ -80,7 +118,7 @@ def limpiar_monto(valor):
     limpiamos de forma defensiva por si en otro archivo llega como texto con
     símbolo "$" o puntos de miles (ej: "$20.000").
     """
-    if _es_vacio(valor):
+    if es_vacio(valor):
         raise ValueError("Monto vacío")
 
     # Si ya es un número, lo pasamos directo a entero.
@@ -101,7 +139,7 @@ def normalizar_voucher(valor):
     Llega como número entero (ej: 973). Lo pasamos a texto sin la parte
     decimal que a veces agrega pandas (973.0 -> "973").
     """
-    if _es_vacio(valor):
+    if es_vacio(valor):
         return ""
     if isinstance(valor, float) and valor.is_integer():
         return str(int(valor))
@@ -115,7 +153,7 @@ def normalizar_jornada(valor):
 
     Acepta date/datetime de pandas o texto ISO (2026-01-01).
     """
-    if _es_vacio(valor):
+    if es_vacio(valor):
         raise ValueError("Jornada vacía")
     if isinstance(valor, datetime):
         return valor.date()
@@ -134,7 +172,7 @@ def parsear_fecha(valor):
     El formato del Excel es día-mes-año hora:minuto (ej: 01-01-2026 18:19),
     por eso usamos dayfirst=True.
     """
-    if _es_vacio(valor):
+    if es_vacio(valor):
         raise ValueError("Fecha vacía")
     if isinstance(valor, datetime):
         return valor
@@ -178,7 +216,7 @@ def normalizar_maquina(valor):
     sin la parte decimal que a veces agrega pandas (12.0 -> "12"). Una celda
     vacía se devuelve como cadena vacía.
     """
-    if _es_vacio(valor):
+    if es_vacio(valor):
         return ""
     if isinstance(valor, float) and valor.is_integer():
         return str(int(valor))
@@ -194,13 +232,30 @@ def limpiar_id_mensaje(valor):
     - Quitamos espacios sobrantes.
     - Quitamos la comilla simple inicial que Excel agrega para forzar texto
       (ej: '123456 -> 123456).
+    - Quitamos el ".0" que agrega pandas: si la columna tiene UNA celda vacía,
+      pandas la lee entera como decimal y todos los ID salen "123456.0". Sin
+      esto, el mismo registro generaba "123456" en un archivo y "123456.0" en
+      otro, y se insertaba dos veces.
 
     Si viene vacío, devolvemos "" (el llamador decidirá la clave alternativa).
     """
+    if es_vacio(valor):
+        return ""
+    if numero_sin_precision(valor):
+        raise ValueError(
+            f"ID Mensaje llegó como número y Excel perdió dígitos ({valor!r})."
+        )
+    if isinstance(valor, numbers.Integral) and not isinstance(valor, bool):
+        return str(int(valor))
+    if isinstance(valor, float) and valor.is_integer():
+        return str(int(valor))
     texto = limpiar_texto(valor)
     if texto.startswith("'"):
         texto = texto[1:]
-    return texto.strip()
+    texto = texto.strip()
+    if texto.endswith(".0") and texto[:-2].isdigit():
+        texto = texto[:-2]
+    return texto
 
 
 def calcular_jornada_premios(fecha):
@@ -220,6 +275,8 @@ def calcular_jornada_premios(fecha):
 
     Devuelve un objeto date (para guardar como DATE en la base).
     """
+    if es_vacio(fecha):  # NaT también es un datetime: revisarlo antes
+        raise ValueError("Fecha vacía")
     if not isinstance(fecha, datetime):
         raise ValueError("La fecha para calcular la jornada debe incluir la hora")
     if fecha.hour >= 10:
@@ -275,7 +332,7 @@ def limpiar_consumo_id(valor):
 
     Si viene vacío, devuelve "" (el llamador usará la clave alternativa).
     """
-    if _es_vacio(valor):
+    if es_vacio(valor):
         return ""
     # Si es un número entero "disfrazado" de float, quitamos el .0.
     if isinstance(valor, float) and valor.is_integer():
@@ -299,7 +356,7 @@ def limpiar_usuario_id(valor):
     parte decimal (45.0 -> "45") y sin espacios internos. Una celda vacía
     devuelve cadena vacía.
     """
-    if _es_vacio(valor):
+    if es_vacio(valor):
         return ""
     if isinstance(valor, float) and valor.is_integer():
         return str(int(valor))
@@ -318,7 +375,7 @@ def limpiar_micros(valor):
     Acepta número (45.0 -> 45) o texto con puntos de miles. Lanza ValueError
     si está vacío o no se puede convertir, para reportarlo por fila.
     """
-    if _es_vacio(valor):
+    if es_vacio(valor):
         raise ValueError("Micros vacío")
     if isinstance(valor, (int, float)):
         return int(round(float(valor)))
@@ -347,7 +404,7 @@ def limpiar_entero_opcional(valor):
     "-142.500". Una celda vacía devuelve 0, porque en este reporte un valor
     ausente significa "sin actividad" y no un error de la fila.
     """
-    if _es_vacio(valor):
+    if es_vacio(valor):
         return 0
     if isinstance(valor, (int, float)):
         return int(round(float(valor)))
@@ -417,7 +474,7 @@ def construir_id_unico_comps(
 
 def limpiar_id_sesion(valor):
     """Devuelve ID_SESION como texto limpio (sin la parte decimal de pandas)."""
-    if _es_vacio(valor):
+    if es_vacio(valor):
         return ""
     if isinstance(valor, float) and valor.is_integer():
         return str(int(valor))
@@ -428,7 +485,7 @@ def limpiar_id_sesion(valor):
 
 def normalizar_fecha_operacion(valor):
     """Convierte FECHA_OPERACION (solo fecha, sin hora, dd-mm-aaaa) a date."""
-    if _es_vacio(valor):
+    if es_vacio(valor):
         raise ValueError("Fecha de operación vacía")
     if isinstance(valor, datetime):
         return valor.date()
@@ -447,7 +504,7 @@ def limpiar_puntos_obtenidos(valor):
     vacíos HORA_ENTRADA/HANDLE/etc. en esas filas), no un error de la fila:
     se guarda como 0, igual que `limpiar_entero_opcional` en Coin In.
     """
-    if _es_vacio(valor):
+    if es_vacio(valor):
         return 0
     if isinstance(valor, (int, float)):
         return int(round(float(valor)))

@@ -111,6 +111,31 @@ El Excel viene "sucio" y hay que normalizarlo. Algunos ejemplos reales:
 
 Cada función está comentada en el archivo para que se entienda qué hace.
 
+#### Los ID de 21 dígitos deben venir como texto
+
+El Excel descargado trae el Id Cliente (y en las otras cargas, Cliente Id,
+Player ID e ID_CLIENTE) **como texto**, y así se guarda exacto:
+`301520020100798342607`. Si alguien convierte esa columna a **número**, Excel
+solo conserva 15 dígitos e inventa el resto: el mismo ID queda como
+`301520020100798283776`. **No termina en ceros ni se ve raro**, así que nadie
+lo notaría mirando la base, y cambiar el formato a texto después no recupera
+los dígitos.
+
+Por eso, desde el 31-12-2026, si una columna de ID trae un número de más de 15
+dígitos (`numero_sin_precision` en `sgos_parse.py`), **la carga se rechaza
+completa** (`_rechazar_ids_numericos` en `modules/upload.py`) con un mensaje
+que indica las filas y pide volver a descargar el Excel original. No se
+cargan "las filas buenas" para no dejar el mes a medias. Antes, el converter
+pasaba ese número a texto y se guardaba un ID falso sin ningún aviso.
+
+#### Celdas vacías
+
+`es_vacio()` reconoce como vacío todo lo que usa pandas: `None`, `NaN`, `NaT`
+(fecha vacía en una columna de fechas), `pd.NA` y el texto en blanco. Antes una
+**fecha vacía** (`NaT`) pasaba como fecha válida, llegaba a la base y hacía
+fallar **toda** la carga; ahora esa fila se informa como error ("N fila(s)
+con error fueron omitidas") y el resto se guarda.
+
 ### 4.4 El problema de los duplicados (la decisión más importante)
 
 **El problema:** con más de 10 terminales Getnet, el número de **voucher se repite
@@ -167,6 +192,18 @@ operaciones **nuevas**, solo esas se agregan.
 2. Iniciar sesión → en el Home, botón **Cargar Excel**.
 3. Subir el Excel → aparece el resumen de la carga.
 4. El Home muestra los KPIs de Getnet (la jornada se ve en formato `dd/mm/aaaa`).
+
+**Pruebas automáticas** (no tocan la base real; ver [tests/](tests/)):
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t . -v
+```
+
+- `tests/test_sgos_parse.py`: cada función de limpieza (IDs, montos, fechas,
+  jornada 10:00→09:00, id_unico de cada módulo).
+- `tests/test_upload.py`: arma Excel en memoria, los sube a las 5 cargas con
+  el test client de Flask y revisa qué filas llegarían a la base (los
+  repositorios se reemplazan por dobles y la conexión real queda bloqueada).
 
 ---
 
@@ -404,6 +441,15 @@ PostgreSQL → dashboard + histórico + record.
 > La columna `fecha` es `TIMESTAMP` (no `DATE`) para poder calcular *operaciones
 > por hora*. La tabla se llenó desde cero con el Excel para que la hora quedara
 > correctamente registrada.
+
+> **`id_unico` sin ".0" (31-12-2026).** El `id_unico` es el "ID Mensaje". Si
+> esa columna traía UNA celda vacía, pandas la leía entera como decimal y el
+> ID quedaba `123456.0` en vez de `123456`: el mismo premio podía guardarse
+> dos veces, una por formato. `limpiar_id_mensaje` ahora siempre da
+> `123456`. Para corregir lo ya guardado existe
+> [normalizar_ids_premios.py](normalizar_ids_premios.py): sin argumentos solo
+> informa cuántos hay; con `--aplicar` elimina los duplicados con ".0" y
+> renombra el resto, en una transacción y pidiendo confirmación.
 
 ### 11.2 Regla de filtrado por tipo de pago
 
