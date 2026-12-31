@@ -8,6 +8,11 @@
 {% endblock %}
 
 {% block body %}
+{% set active = "coinin" %}
+{# Coin In MDA y MDJ: "Cargar Excel" apunta a esta misma carga. #}
+{% set url_carga = request.path %}
+{% include "partials/_header.html" with context %}
+
 <div class="upload-wrap">
   <div class="upload-card">
     <div class="upload-eyebrow">Coin In MDJ</div>

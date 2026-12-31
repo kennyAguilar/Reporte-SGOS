@@ -8,10 +8,34 @@
   const ningunoBtn = document.getElementById("btn-ninguno");
   const form = document.getElementById("filters-form");
 
+  // Escritorio: el panel es una columna que se colapsa (filters-collapsed).
+  // Pantalla angosta (≤900px, dashboard.css): es un panel superpuesto que
+  // empieza cerrado y se abre con filters-open (DESIGN.md §8.1).
+  const angosta = window.matchMedia("(max-width: 900px)");
+
+  function panelVisible() {
+    return angosta.matches
+      ? layout.classList.contains("filters-open")
+      : !layout.classList.contains("filters-collapsed");
+  }
+
+  function actualizarAria() {
+    toggleBtn.setAttribute("aria-expanded", String(panelVisible()));
+  }
+
   if (toggleBtn && layout) {
+    actualizarAria();
     toggleBtn.addEventListener("click", function () {
-      const collapsed = layout.classList.toggle("filters-collapsed");
-      toggleBtn.setAttribute("aria-expanded", String(!collapsed));
+      layout.classList.toggle(angosta.matches ? "filters-open" : "filters-collapsed");
+      actualizarAria();
+    });
+    angosta.addEventListener("change", actualizarAria);
+    document.addEventListener("keydown", function (evento) {
+      if (evento.key === "Escape" && angosta.matches && layout.classList.contains("filters-open")) {
+        layout.classList.remove("filters-open");
+        actualizarAria();
+        toggleBtn.focus();
+      }
     });
   }
 

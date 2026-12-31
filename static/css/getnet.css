@@ -1,38 +1,14 @@
 /* SGOS — Dashboard de Getnet
    Estilos del sub-menú, tarjetas de gráficos, leyenda y mapa de calor.
-   Paleta Carbon Gray 100 + acento oro (#d4af37), consistente con DESIGN.md. */
+   Colores: tokens de carbon-theme.css (DESIGN.md §2). */
 
-/* --- Sub-menú del módulo (Dashboard | Histórico | Record Asistentes) --- */
-.submenu {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid #393939;
-  margin-bottom: 24px;
-}
-
-.submenu a {
-  padding: 10px 16px;
-  color: #c6c6c6;
-  text-decoration: none;
-  font-size: 14px;
-  border-bottom: 2px solid transparent;
-  transition: color 120ms ease, border-color 120ms ease;
-}
-
-.submenu a:hover {
-  color: #f4f4f4;
-  background: #262626;
-}
-
-.submenu a.active {
-  color: #f4f4f4;
-  border-bottom-color: #d4af37;
-}
+/* El sub-menú del módulo (.submenu) está en base.css: lo comparten
+   Getnet, Premios, Comps, Coin In, Análisis y Configuración. */
 
 /* --- Leyenda de cálculos --- */
 .legend-card {
-  background: #21272a;
-  border: 1px solid #393939;
+  background: var(--layer-legend);
+  border: 1px solid var(--layer-02);
   border-radius: 4px;
   padding: 20px 24px;
   margin: 8px 0 24px;
@@ -41,7 +17,7 @@
 .legend-title {
   margin: 0 0 16px;
   font-size: 14px;
-  color: #d4af37;
+  color: var(--gold);
 }
 
 .legend-grid {
@@ -53,7 +29,7 @@
 .legend-grid strong {
   display: block;
   font-size: 13px;
-  color: #f4f4f4;
+  color: var(--text-primary);
   margin-bottom: 4px;
 }
 
@@ -61,7 +37,7 @@
   margin: 0;
   font-size: 12px;
   line-height: 1.5;
-  color: #8d8d8d;
+  color: var(--text-helper);
 }
 
 /* --- Tarjetas de gráficos --- */
@@ -73,8 +49,10 @@
 }
 
 .chart-card {
-  background: #262626;
-  border: 1px solid #393939;
+  min-width: 0;
+  overflow-x: auto; /* tablas anchas (Top 10 de Coin In) hacen scroll aquí */
+  background: var(--layer-01);
+  border: 1px solid var(--layer-02);
   border-radius: 4px;
   padding: 20px 24px;
 }
@@ -82,7 +60,7 @@
 .chart-card h3 {
   margin: 0 0 16px;
   font-size: 15px;
-  color: #f4f4f4;
+  color: var(--text-primary);
 }
 
 /* Contenedor de altura fija: evita el crecimiento vertical infinito de
@@ -100,7 +78,7 @@
 
 @media (max-width: 980px) {
   .charts-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -117,8 +95,8 @@
 
 .badge {
   display: inline-block;
-  background: #d4af37;
-  color: #161616;
+  background: var(--gold);
+  color: var(--text-on-color);
   font-size: 11px;
   font-weight: 600;
   padding: 2px 8px;
@@ -127,29 +105,29 @@
 }
 
 .info-note {
-  background: #1c2a33;
-  border: 1px solid #2d4450;
+  background: var(--notice-info-bg);
+  border: 1px solid var(--notice-info-border);
   border-radius: 4px;
   padding: 12px 16px;
   font-size: 12px;
   line-height: 1.5;
-  color: #c6c6c6;
+  color: var(--text-secondary);
   margin-bottom: 16px;
 }
 
 .info-note a {
-  color: #d4af37;
+  color: var(--gold);
 }
 
 /* Variante de advertencia: datos incompletos o que requieren una acción. */
 .info-note--warn {
-  background: #33291c;
-  border-color: #6b4d1f;
-  color: #e8d3a6;
+  background: var(--notice-warn-bg);
+  border-color: var(--notice-warn-border);
+  color: var(--notice-warn-text);
 }
 
 .info-note--warn code {
-  background: #241c11;
+  background: var(--notice-warn-code);
   padding: 1px 5px;
   border-radius: 3px;
 }
@@ -167,16 +145,16 @@
 }
 
 .chip {
-  background: #393939;
-  color: #f4f4f4;
+  background: var(--layer-02);
+  color: var(--text-primary);
   font-size: 11px;
   padding: 3px 10px;
   border-radius: 12px;
 }
 
 .chip--muted {
-  background: #2a2a2a;
-  color: #c6c6c6;
+  background: var(--border-subtle);
+  color: var(--text-secondary);
 }
 
 .heatmap-scroll {
@@ -197,14 +175,14 @@
 }
 
 .heatmap thead th {
-  color: #8d8d8d;
+  color: var(--text-helper);
   font-weight: 500;
 }
 
 .heatmap th.rowhead {
   text-align: right;
   padding-right: 10px;
-  color: #c6c6c6;
+  color: var(--text-secondary);
   font-weight: 500;
 }
 
@@ -213,9 +191,9 @@
 }
 
 .heatmap td.hcell {
-  color: #f4f4f4;
-  background: #1f1f1f;
-  border: 1px solid #161616;
+  color: var(--text-primary);
+  background: var(--layer-00);
+  border: 1px solid var(--background);
   min-width: 34px;
   /* El color de fondo lo aplica charts.js según el valor (escala oro). */
 }
@@ -229,8 +207,8 @@
 }
 
 .podium-card {
-  background: #1f1f1f;
-  border: 1px solid #393939;
+  background: var(--layer-00);
+  border: 1px solid var(--layer-02);
   border-radius: 4px;
   padding: 20px 16px;
   text-align: center;
@@ -243,14 +221,14 @@
   position: absolute;
   inset: 0 0 auto 0;
   height: 3px;
-  background: #525252;
+  background: var(--layer-03);
 }
 
-.podium-card--oro::before { background: #d4af37; }
-.podium-card--plata::before { background: #c6c6c6; }
-.podium-card--bronce::before { background: #b06a2c; }
+.podium-card--oro::before { background: var(--gold); }
+.podium-card--plata::before { background: var(--text-secondary); }
+.podium-card--bronce::before { background: var(--medal-bronze); }
 
-.podium-card--oro { border-color: #d4af37; }
+.podium-card--oro { border-color: var(--gold); }
 
 .podium-medal {
   font-size: 32px;
@@ -260,16 +238,16 @@
 
 .podium-name {
   font-size: 15px;
-  color: #f4f4f4;
+  color: var(--text-primary);
   font-weight: 500;
   margin-bottom: 6px;
 }
 
 .podium-ops {
-  font-family: "IBM Plex Mono", "Consolas", ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 30px;
   font-weight: 600;
-  color: #d4af37;
+  color: var(--gold);
   line-height: 1;
 }
 
@@ -277,13 +255,13 @@
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #8d8d8d;
+  color: var(--text-helper);
   margin-top: 4px;
 }
 
 .podium-date {
   font-size: 12px;
-  color: #c6c6c6;
+  color: var(--text-secondary);
   margin-top: 8px;
 }
 
@@ -303,7 +281,7 @@
 .record-table th,
 .record-table td {
   padding: 8px 12px;
-  border-bottom: 1px solid #2a2a2a;
+  border-bottom: 1px solid var(--border-subtle);
   white-space: nowrap;
 }
 
@@ -312,12 +290,12 @@
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #8d8d8d;
+  color: var(--text-helper);
   font-weight: 600;
 }
 
 .record-table td {
-  color: #f4f4f4;
+  color: var(--text-primary);
 }
 
 /* --- Tablas ordenables (tables.js) --- */
@@ -329,7 +307,7 @@
 }
 
 .record-table thead th.th-sortable:hover {
-  color: #f4f4f4;
+  color: var(--text-primary);
 }
 
 /* Flecha neutra al pasar el mouse; oro cuando la columna está ordenada. */
@@ -348,13 +326,13 @@
 .record-table thead th.sorted-asc::after {
   content: "↑";
   opacity: 1;
-  color: #d4af37;
+  color: var(--gold);
 }
 
 .record-table thead th.sorted-desc::after {
   content: "↓";
   opacity: 1;
-  color: #d4af37;
+  color: var(--gold);
 }
 
 /* --- Buscador rápido sobre la tabla --- */
@@ -369,29 +347,29 @@
   flex: 0 1 280px;
   height: 32px;
   padding: 0 12px;
-  background: #393939;
-  border: 1px solid #525252;
-  color: #f4f4f4;
+  background: var(--layer-02);
+  border: 1px solid var(--layer-03);
+  color: var(--text-primary);
   font-size: 13px;
 }
 
 .table-search input:focus {
-  outline: 2px solid #d4af37;
+  outline: 2px solid var(--gold);
   outline-offset: -2px;
 }
 
 .table-search input::placeholder {
-  color: #8d8d8d;
+  color: var(--text-muted);
 }
 
 .table-search-count {
   font-size: 12px;
-  color: #8d8d8d;
+  color: var(--text-helper);
 }
 
 .record-table .num {
   text-align: right;
-  font-family: "IBM Plex Mono", "Consolas", ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-feature-settings: "tnum";
 }
 
@@ -399,34 +377,39 @@
   text-align: right;
 }
 
+/* Encabezado de columna numérica: texto, no cifra (las del pie sí son cifras). */
+.record-table thead th.num {
+  font-family: var(--font-sans);
+}
+
 .record-table .rank {
   width: 36px;
-  color: #8d8d8d;
+  color: var(--text-helper);
   text-align: right;
 }
 
 .record-table td.zero {
-  color: #525252;
+  color: var(--text-helper); /* atenuado pero legible (4,6:1) */
 }
 
 .record-table .total-col {
   font-weight: 600;
-  color: #d4af37;
-  border-left: 1px solid #393939;
+  color: var(--gold);
+  border-left: 1px solid var(--layer-02);
 }
 
 .record-table tfoot th,
 .record-table tfoot td {
-  border-top: 2px solid #393939;
+  border-top: 2px solid var(--layer-02);
   border-bottom: none;
-  color: #c6c6c6;
+  color: var(--text-secondary);
   font-weight: 600;
 }
 
 /* Fila de hora pico en el Histórico */
 .record-table tr.pico-row td {
-  background: rgba(212, 175, 55, 0.10);
-  color: #f4f4f4;
+  background: var(--gold-tint);
+  color: var(--text-primary);
 }
 
 .record-table tr.pico-row .badge {
@@ -435,12 +418,12 @@
 
 /* Saldo de cortesías (Análisis): autorizado − entregado */
 .record-table td.saldo-negativo {
-  color: var(--text-error, #ffb3b8);
+  color: var(--text-error);
   font-weight: 600;
 }
 
 .record-table td.saldo-positivo {
-  color: #42be65;
+  color: var(--text-success);
 }
 
 .record-matrix th,
@@ -455,7 +438,7 @@
 .record-year-head {
   margin: 0 0 8px;
   font-size: 14px;
-  color: #f4f4f4;
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -464,57 +447,58 @@
 /* --- Variaciones (Δ vs mes anterior) en KPIs y tablas --- */
 .kpi-card .kpi-delta {
   margin-top: 6px;
-  font-family: "IBM Plex Mono", "Consolas", ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
   font-feature-settings: "tnum";
 }
 
 .kpi-card .kpi-delta em {
+  font-family: var(--font-sans);
   font-style: normal;
   font-weight: 400;
-  color: #8d8d8d;
+  color: var(--text-helper);
   margin-left: 4px;
 }
 
 .kpi-delta--up,
 .record-table td.delta--up {
-  color: #42be65;
+  color: var(--text-success);
 }
 
 .kpi-delta--down,
 .record-table td.delta--down {
-  color: #ff8389;
+  color: var(--text-danger);
 }
 
 .kpi-delta--flat,
 .record-table td.delta--flat {
-  color: #c6c6c6;
+  color: var(--text-secondary);
 }
 
 .kpi-delta--up::before { content: "▲ "; }
 .kpi-delta--down::before { content: "▼ "; }
 
 .record-table td.muted {
-  color: #a8a8a8;
+  color: var(--text-muted);
 }
 
 /* --- Rendimiento --- */
 .podium-monto {
-  color: #d4af37;
-  font-family: "IBM Plex Mono", "Consolas", ui-monospace, monospace;
+  color: var(--gold);
+  font-family: var(--font-mono);
   font-feature-settings: "tnum";
 }
 
 .podium-mix {
-  color: #8d8d8d;
-  font-family: "IBM Plex Mono", "Consolas", ui-monospace, monospace;
+  color: var(--text-helper);
+  font-family: var(--font-mono);
   font-feature-settings: "tnum";
 }
 
 .badge--muted {
-  background: #393939;
-  color: #c6c6c6;
+  background: var(--layer-02);
+  color: var(--text-secondary);
 }
 
 /* --- Resumen (Home): alertas, tarjetas por módulo y semáforo --- */
@@ -531,16 +515,16 @@
   gap: 12px;
   padding: 10px 14px;
   border-radius: 4px;
-  border: 1px solid #393939;
-  background: #262626;
+  border: 1px solid var(--layer-02);
+  background: var(--layer-01);
   font-size: 13px;
-  color: #f4f4f4;
+  color: var(--text-primary);
 }
 
-.home-alerta--bad { border-color: #6f2a2f; background: #2d1b1d; }
-.home-alerta--warn { border-color: #6b4d1f; background: #2b2316; }
-.home-alerta--ok { border-color: #1f4a2c; background: #16261b; }
-.home-alerta--info { border-color: #2d4450; background: #1c2a33; }
+.home-alerta--bad { border-color: var(--notice-error-border); background: var(--notice-error-bg); }
+.home-alerta--warn { border-color: var(--notice-warn-border); background: var(--notice-warn-bg); }
+.home-alerta--ok { border-color: var(--notice-ok-border); background: var(--notice-ok-bg); }
+.home-alerta--info { border-color: var(--notice-info-border); background: var(--notice-info-bg); }
 
 .home-alerta-texto {
   flex: 1;
@@ -567,7 +551,7 @@
 .home-panel-head h3 {
   margin: 0;
   font-size: 15px;
-  color: #f4f4f4;
+  color: var(--text-primary);
 }
 
 .home-total {
@@ -575,14 +559,14 @@
   align-items: baseline;
   gap: 10px;
   font-size: 12px;
-  color: #8d8d8d;
+  color: var(--text-helper);
 }
 
 .home-total-valor {
-  font-family: "IBM Plex Mono", "Consolas", ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 20px;
   font-weight: 600;
-  color: #d4af37;
+  color: var(--gold);
   font-feature-settings: "tnum";
 }
 
@@ -593,9 +577,9 @@
 }
 
 .home-card {
-  background: #262626;
-  border: 1px solid #393939;
-  border-left: 3px solid #525252;
+  background: var(--layer-01);
+  border: 1px solid var(--layer-02);
+  border-left: 3px solid var(--layer-03);
   border-radius: 4px;
   padding: 14px 16px;
   display: flex;
@@ -603,9 +587,9 @@
   gap: 4px;
 }
 
-.home-card--ok { border-left-color: #42be65; }
-.home-card--warn { border-left-color: #f1c21b; }
-.home-card--bad { border-left-color: #fa4d56; }
+.home-card--ok { border-left-color: var(--text-success); }
+.home-card--warn { border-left-color: var(--support-warning); }
+.home-card--bad { border-left-color: var(--danger); }
 
 .home-card-top {
   display: flex;
@@ -619,12 +603,12 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #c6c6c6;
+  color: var(--text-secondary);
   text-decoration: none;
 }
 
 .home-card-titulo:hover {
-  color: #d4af37;
+  color: var(--gold);
 }
 
 .home-estado {
@@ -633,38 +617,38 @@
   padding: 2px 8px;
   border-radius: 10px;
   white-space: nowrap;
-  background: #393939;
-  color: #c6c6c6;
+  background: var(--layer-02);
+  color: var(--text-secondary);
 }
 
-.home-estado--ok { background: #1f4a2c; color: #6fdc8c; }
-.home-estado--warn { background: #4a3a14; color: #f1c21b; }
-.home-estado--bad { background: #4a1f23; color: #ff8389; }
+.home-estado--ok { background: var(--tag-ok-bg); color: var(--tag-ok-text); }
+.home-estado--warn { background: var(--tag-warn-bg); color: var(--support-warning); }
+.home-estado--bad { background: var(--tag-bad-bg); color: var(--text-danger); }
 
 .home-card-mes {
   font-size: 12px;
-  color: #8d8d8d;
+  color: var(--text-helper);
   margin-top: 4px;
 }
 
 .home-card-valor {
-  font-family: "IBM Plex Mono", "Consolas", ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 26px;
   font-weight: 500;
-  color: #f4f4f4;
+  color: var(--text-primary);
   line-height: 1.1;
   font-feature-settings: "tnum";
 }
 
 .home-card-valor small {
-  font-family: inherit;
+  font-family: var(--font-sans);
   font-size: 12px;
-  color: #8d8d8d;
+  color: var(--text-helper);
   font-weight: 400;
 }
 
 .home-card-valor.muted {
-  color: #8d8d8d;
+  color: var(--text-helper);
   font-size: 18px;
 }
 
@@ -680,7 +664,7 @@
 .home-card-sub {
   font-style: normal;
   font-size: 12px;
-  color: #8d8d8d;
+  color: var(--text-helper);
 }
 
 .home-card-sub {
@@ -691,8 +675,8 @@
 }
 
 .home-card-sub strong {
-  color: #c6c6c6;
-  font-family: "IBM Plex Mono", "Consolas", ui-monospace, monospace;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
   font-feature-settings: "tnum";
   font-weight: 500;
 }
@@ -703,16 +687,16 @@
   gap: 8px;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid #333;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .home-card-foot strong {
-  color: #c6c6c6;
+  color: var(--text-secondary);
   font-weight: 500;
 }
 
 .home-card-foot a {
-  color: #d4af37;
+  color: var(--gold);
   text-decoration: none;
   flex-shrink: 0;
 }
@@ -722,8 +706,8 @@
   margin-left: 4px;
   padding: 1px 6px;
   border-radius: 8px;
-  background: #4a3a14;
-  color: #f1c21b;
+  background: var(--tag-warn-bg);
+  color: var(--support-warning);
   font-size: 10px;
   font-weight: 600;
 }
@@ -740,19 +724,19 @@
 /* Variante fuera de una kpi-card (Home) */
 .home-card .kpi-delta,
 .home-total .kpi-delta {
-  font-family: "IBM Plex Mono", "Consolas", ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 600;
   font-feature-settings: "tnum";
 }
 
 .record-table td a {
-  color: #f4f4f4;
+  color: var(--text-primary);
   text-decoration: none;
 }
 
 .record-table td a:hover {
-  color: #d4af37;
+  color: var(--gold);
 }
 
 .chart-box--tall {
@@ -779,17 +763,17 @@
 }
 
 .rendimiento-table td.indice--alto {
-  color: #42be65;
+  color: var(--text-success);
 }
 
 .rendimiento-table td.indice--bajo {
-  color: #ff8389;
+  color: var(--text-danger);
 }
 
 .rendimiento-table thead th {
   position: sticky;
   top: 0;
-  background: #262626;
+  background: var(--layer-01);
   z-index: 1;
 }
 

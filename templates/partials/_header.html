@@ -2,8 +2,9 @@
    Variables esperadas:
    - active: clave del módulo activo ("resumen", "getnet", ...) para marcar el tab.
    - user:   usuario autenticado (para mostrar el nombre).
-   - filter_action: URL a la que apunta el botón "Filtros" (no se usa aquí, pero
-                    se mantiene la coherencia con el panel de filtros). #}
+   - filter_action: URL del panel de filtros. Solo las páginas con panel la
+                    definen; sin ella no se muestran "Filtros" ni "Exportar a
+                    Excel" (Configuración, Mi contraseña, cargas). #}
 <header class="app-header">
   <div class="brand-logo">S</div>
   <div class="brand-text">
@@ -30,11 +31,11 @@
        class="{{ 'active' if active == 'coinin_cero' else '' }}">Coin In Cero</a>
   </nav>
 
-  <div class="spacer"></div>
-
+  {% if filter_action is defined %}
   <button type="button" class="btn-secondary" id="btn-toggle-filtros"
-          aria-controls="dashboard-layout" aria-expanded="true">
+          aria-controls="filters-panel" aria-expanded="true">
     <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1 3h14v1.5l-5 4.5v5l-4-2v-3L1 4.5V3z"/></svg>Filtros</button>
+  {% endif %}
   {# El botón "Cargar Excel" es contextual: según la sección activa apunta a la
      carga del módulo correspondiente. Una vista puede fijar `url_carga` para
      apuntar a una carga con parámetros (Coin In MDA / MDJ). Si la sección no
@@ -48,7 +49,7 @@
   {% set _url_export = url_exportacion(active if active is defined else none,
                                        sistema if sistema is defined else none,
                                        _filtros_export) %}
-  {% if _url_export %}
+  {% if _url_export and filter_action is defined %}
   <a href="{{ _url_export }}" class="btn-primary" id="btn-exportar"
      {% if not (_filtros_export.anio or _filtros_export.mes) %}data-confirmar="No hay año ni mes elegido: se exportarán TODOS los registros del módulo. ¿Continuar?"{% endif %}>Exportar a Excel</a>
   {% endif %}

@@ -4,11 +4,15 @@
 
 {% block title %}{{ titulo }} — SGOS{% endblock %}
 
+{% block styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+{% endblock %}
+
 {% block body %}
-<main style="padding: 48px; text-align: center; max-width: 640px; margin: 0 auto;">
-  <h1 style="font-size: 48px; color: var(--support-error); margin: 0;">{{ codigo }}</h1>
-  <h2 style="margin: 8px 0 16px;">{{ titulo }}</h2>
-  <p style="color: var(--text-secondary);">{{ mensaje }}</p>
-  <a class="login-submit" style="display:inline-block; width:auto; padding:0 24px; line-height:48px; text-decoration:none;" href="{{ volver_url }}">{{ volver_texto }}</a>
+<main class="error-page">
+  <h1 class="error-code error-code--danger">{{ codigo }}</h1>
+  <h2>{{ titulo }}</h2>
+  <p>{{ mensaje }}</p>
+  <a class="btn-primary btn-lg" href="{{ volver_url }}">{{ volver_texto }}</a>
 </main>
 {% endblock %}

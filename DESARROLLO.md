@@ -929,9 +929,119 @@ texto.
 
 ---
 
-## 19. Pendiente
+## 19. Revisión visual: responsive, contraste y tipografía ✅
 
-- [ ] Decidir las dos cuestiones de §18.4.
+Revisión de diseño del 31-12-2026 (solo presentación: no cambia consultas ni
+cifras). Se recorrieron 29 pantallas a 1440 px y 20 a 390 px, con datos
+reales (la base en solo lectura), con filtros sin resultados y el login sin
+sesión. El informe completo está resumido en DESIGN.md §16.
+
+### 19.1 Pantallas angostas y header
+
+- **Header** ([static/css/base.css](static/css/base.css)): a 1440 px, con
+  "Exportar a Excel", la marca y los botones se partían en dos líneas y
+  "Coin In Cero" quedaba cortado. Ahora nada se parte ni se encoge
+  (`white-space: nowrap`, `flex-shrink: 0`) y la navegación cede espacio
+  (`flex: 1; min-width: 0`) con scroll horizontal. Bajo 900 px el header pasa
+  a dos filas: marca y acciones arriba, pestañas abajo a todo el ancho. Antes,
+  a 390 px las pestañas quedaban con 0 px de ancho (no había navegación) y
+  todas las páginas internas medían entre 537 y 833 px.
+- **"Filtros" y "Exportar a Excel"** solo aparecen en las páginas con panel de
+  filtros (las que definen `filter_action`): en Configuración, Mi contraseña y
+  las cargas el botón Filtros no hacía nada. `aria-controls` apunta ahora a
+  `filters-panel` (DESIGN.md §8.3).
+- **Panel de filtros** ([static/css/dashboard.css](static/css/dashboard.css),
+  [static/js/filters.js](static/js/filters.js)): su fondo llega al final del
+  contenido (antes terminaba a los 900 px). Bajo 900 px es un panel
+  superpuesto de 300 px que empieza cerrado (clase `filters-open`; Escape lo
+  cierra); antes ocupaba toda la primera pantalla del móvil. En escritorio
+  sigue con `filters-collapsed`.
+- **Sub-menús y tablas**: los sub-menús hacen scroll en una sola fila; las
+  tarjetas `.chart-card` y `.config-card` dan scroll a sus tablas (el Top 10
+  de Coin In ensanchaba la página y a 1440 px escondía la columna Coin In).
+- **Cargas**: las 5 páginas de carga muestran el header (antes solo se salía
+  con "Volver").
+- **Login**: bajo 900 px se ocultan las 3 tarjetas decorativas; el formulario
+  queda en la primera pantalla.
+
+Resultado: las 21 pantallas comprobadas miden exactamente el ancho de la
+ventana a 1440 y a 390 px.
+
+### 19.2 Contraste (WCAG AA)
+
+| Antes | Contraste | Ahora |
+|---|---:|---|
+| "Volver al inicio" de 404/500/error: azul del navegador (usaba `.login-submit` sin cargar login.css) | 1,9 | Botón primario oro `.btn-primary.btn-lg`, sin `style=""` |
+| Mapa de calor: texto oscuro sobre oro entre 0,55 y 0,75 de intensidad | 3,0–4,0 | Blanco hasta 0,69 y negro desde ahí: ≥ 4,5 en toda la escala ([static/js/charts.js](static/js/charts.js)) |
+| Ceros en `#525252` (tablas y mapa de calor) | 1,9 | `--text-helper` (4,6) |
+| Placeholders y etiqueta "Archivo" en `#8d8d8d` sobre `#393939` | 3,5 | `--text-muted` `#a8a8a8` (4,9) |
+| Etiqueta de área en Comps Entrega | 4,3 | `--text-muted` (6,0) |
+
+### 19.3 Tipografía
+
+- **IBM Plex servida desde [static/fonts/](static/fonts/)** (paquetes npm
+  `@ibm/plex-sans` 2.0.0 y `@ibm/plex-mono` 2.5.0, subconjunto Latin1,
+  licencia OFL en `static/fonts/OFL-LICENSE.txt`): Sans 300/400/400
+  cursiva/500/600 y Mono 400/500/600, unos 165 KB. Antes no estaba en el
+  proyecto y todo se veía en Segoe UI/Consolas. Sin CDN (la CSP solo permite
+  `'self'`).
+- Botones, inputs y selects heredan la fuente (`font: inherit`); antes usaban
+  la del navegador.
+- Chart.js usa IBM Plex (`Chart.defaults.font.family`). Los gráficos se crean
+  cuando la fuente ya cargó (tope de 2 s): Chart.js guarda en caché el ancho de
+  las etiquetas por nombre de fuente, y si dibujaba antes con la de respaldo
+  las etiquetas anchas del eje ("$600.000.000") quedaban recortadas.
+- La monoespaciada es solo para cifras: las etiquetas de las KPI ("Días
+  contados", "vs Agosto 2026"), las unidades del Resumen y los encabezados de
+  columnas numéricas pasan a sans.
+
+### 19.4 CSS sin colores escritos a mano
+
+- [static/css/carbon-theme.css](static/css/carbon-theme.css) define los tokens
+  nuevos (superficies, bordes, textos de estado, avisos, etiquetas) **con los
+  mismos valores** que estaban escritos a mano; getnet.css, comps.css,
+  config.css y upload.css ya no tienen ningún hex (antes, unos 120). Únicas
+  diferencias, imperceptibles: dos pares de fondos de aviso casi iguales
+  quedaron en uno (`#2b2316`→`#33291c`, `#3a1d1f`→`#2d1b1d`) y `#e0e0e0`/`#333` pasaron a
+  `--text-primary`/`--border-subtle`.
+- Una sola definición de cada componente en base.css: `.submenu` (estaba en
+  getnet.css y config.css), `.btn-icon` (en config.css, aunque el engranaje
+  está en todas las páginas), `.flash` (en base.css y upload.css, con colores
+  distintos). upload.css ya no redefine los botones: solo los agranda
+  (40 px).
+- Avisos flash: éxito en verde `--support-success` (DESIGN.md §2.3); antes era
+  oro en las vistas y verde en las cargas.
+- `--font-sans` y `--font-mono` reemplazan la pila de fuentes repetida unas 15
+  veces.
+
+### 19.5 Cómo probarlo
+
+`.\.venv\Scripts\python.exe -m unittest discover -s tests -t .` (75 pruebas,
+sin base real). Para ver las pantallas: arrancar la app y revisar el header a
+1440 px en Getnet (una sola línea) y a 390 px (pestañas en su propia fila,
+"Filtros" abre el panel superpuesto), una página inexistente (botón oro) y el
+mapa de calor de Getnet.
+
+### 19.6 Decisiones abiertas
+
+- **Paleta de gráficos** (DESIGN.md §16): definida en 7 lugares, con rojo y
+  verde entre las categorías, colores que se repiten desde la 8.ª categoría y
+  la misma métrica en colores distintos según el gráfico.
+- **CSP**: quedan `style=""` en 3 plantillas (puntos de leyenda en Getnet,
+  Comps y Coin In); al quitarlos se podría eliminar `'unsafe-inline'` de
+  `style-src`.
+
+---
+
+## 20. Pendiente
+
+- [ ] Decidir las dos cuestiones de §18.4 y las de §19.6.
+- [ ] Diseño, sin aplicar todavía (DESIGN.md §16): unificar las 3 familias
+  de tabla, tamaños de título (20 px de página, 14 px de tarjeta), márgenes
+  fuera de la escala de 8 px, iconos emoji en los títulos de tarjeta, ejes
+  sin separador de miles en Comps.
+- [ ] Panel de filtros: "Último archivo" dice "Sin cargas registradas" en
+  Comps y Coin In aunque haya cargas (es la consulta, no el estilo).
 - [ ] Módulo **Control**: definir su objetivo (FUNCTIONAL_RULES §14).
 - [ ] Tratamiento de los registros entre 08:00 y 09:59 (FUNCTIONAL_RULES §3.2).
 - [ ] (Opcional) Aviso visual cuando una carga no agrega registros nuevos.

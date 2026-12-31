@@ -45,6 +45,17 @@ SGOS utiliza un esquema oscuro inspirado en **Carbon Design System v11**, especi
 | `$layer-02` | `#393939` | Inputs, cards elevadas, menús, elementos anidados |
 | `$layer-03` | `#525252` | Hovers, menús desplegables y elementos de tercer nivel |
 
+Todos los colores viven como variables en `static/css/carbon-theme.css`; los
+CSS de cada módulo usan `var(--…)` y no escriben hex (excepción: la paleta de
+categorías de los gráficos, §16.3). Variables de SGOS además de las de Carbon:
+
+| Variable | Hex | Uso |
+|---|---:|---|
+| `--layer-00` | `#1f1f1f` | Entre el fondo y `$layer-01`: filas de grupo, podio, mapa de calor |
+| `--layer-legend` | `#21272a` | Tarjetas "Leyenda de cálculos" |
+| `--border-subtle` | `#2a2a2a` | Separadores de filas, chips apagados |
+| `--border-strong` | `#6f6f6f` | Zona de carga de archivo |
+
 ### 2.2 Texto
 
 | Token Carbon | Hex | Uso |
@@ -53,6 +64,8 @@ SGOS utiliza un esquema oscuro inspirado en **Carbon Design System v11**, especi
 | `$text-secondary` | `#c6c6c6` | Subtítulos, labels, metadatos, información secundaria |
 | `$text-helper` | `#8d8d8d` | Ayudas, hints, texto auxiliar, estados deshabilitados |
 | `$text-error` | `#ffb3b8` | Mensajes de error y validación crítica |
+| `--text-muted` | `#a8a8a8` | Ayuda y placeholders **sobre `$layer-02`** (ahí `$text-helper` no llega a 4,5:1) y texto atenuado |
+| `--text-on-color` | `#161616` | Texto sobre oro u otro color claro |
 
 ### 2.3 Acentos y estados
 
@@ -65,6 +78,11 @@ SGOS utiliza un esquema oscuro inspirado en **Carbon Design System v11**, especi
 | `$support-error` | `#da1e28` | Errores de validación o carga |
 | `$support-warning` | `#f1c21b` | Advertencias o datos pendientes |
 | `$support-info` | `#0043ce` | Información general del sistema |
+| `--text-success` | `#42be65` | Texto de variación ▲ e índice alto (6,3:1 sobre `$layer-01`) |
+| `--text-danger` | `#ff8389` | Texto de variación ▼ e índice bajo (6,4:1) |
+| `--danger` | `#fa4d56` | Borde de alerta y botón de peligro |
+| `--notice-*` | — | Avisos informativos, de advertencia, error y éxito (fondo, borde, texto) |
+| `--tag-*` | — | Fondos de las etiquetas de estado (al día, parcial, atrasado) |
 
 ### 2.4 Reglas de uso del color oro
 
@@ -92,8 +110,15 @@ Usos no recomendados:
 
 Carbon utiliza **IBM Plex Sans**. SGOS debe utilizar esta fuente como referencia principal.
 
-**Familia principal:** `IBM Plex Sans`  
-**Fallback:** `system-ui, sans-serif`
+**Familia principal:** `IBM Plex Sans` (`--font-sans`)  
+**Cifras:** `IBM Plex Mono` (`--font-mono`)  
+**Fallback:** `system-ui, sans-serif` / `Consolas, ui-monospace, monospace`
+
+Las fuentes se sirven desde `static/fonts/` (subconjunto Latin1, licencia OFL
+en `static/fonts/OFL-LICENSE.txt`), nunca desde un CDN: la CSP solo permite
+`'self'`. Pesos disponibles: Sans 300, 400, 400 cursiva, 500 y 600 (también
+cubre `<strong>`); Mono 400, 500 y 600. Un peso nuevo exige agregar su
+archivo y su `@font-face` en `carbon-theme.css`.
 
 | Token Carbon | Weight | Size | Uso en SGOS |
 |---|---:|---:|---|
@@ -109,7 +134,13 @@ Reglas:
 - evitar párrafos largos dentro de cards;
 - usar mayúsculas pequeñas en etiquetas de KPI;
 - mantener contraste alto sobre fondo oscuro;
-- aplicar `-webkit-font-smoothing: antialiased;`.
+- aplicar `-webkit-font-smoothing: antialiased;`;
+- **la monoespaciada es solo para cifras** (valores de KPI, celdas numéricas,
+  totales); etiquetas, unidades y encabezados de columna van en sans aunque
+  estén junto a una cifra;
+- botones, inputs y selects heredan la fuente de la página (`font: inherit`);
+- los gráficos (Chart.js) usan `--font-sans` y se dibujan cuando la fuente ya
+  cargó (`static/js/charts.js`).
 
 ---
 
@@ -299,26 +330,41 @@ El header debe aparecer después del login y mantenerse visible en las vistas in
 |---|---|---|
 | Logo `S` | Identificador compacto | Fondo oro, texto oscuro |
 | Marca | `MESA OPERATIVA` + `SGOS Reportes` | Texto claro, compacto |
-| Navegación | Resumen, Getnet, Premios, Comps, Análisis general, Control, CoinIn Cero | Tab activo con borde inferior oro |
+| Navegación | Resumen, Getnet, Premios, Asistentes, Comps, Análisis general, Coin In, Coin In Cero | Tab activo con borde inferior oro |
 | Usuario | Nombre de usuario autenticado | Card compacta `$layer-02` |
-| Filtros | Abre/cierra el panel lateral | Botón secundario oscuro |
+| Filtros | Abre/cierra el panel lateral | Botón secundario oscuro; solo en páginas con panel de filtros |
 | Cargar Excel | Acción de importación | Botón secundario |
-| Exportar a Excel | Acción principal de salida | Botón oro |
+| Exportar a Excel | Acción principal de salida | Botón oro; solo en páginas con panel de filtros de un módulo exportable |
 | Salir | Cierre de sesión | Botón secundario con icono |
 
 ### 7.2 Navegación principal
 
-Orden recomendado:
+Orden actual:
 
 1. Resumen
 2. Getnet
 3. Premios
-4. Comps
-5. Análisis general
-6. Control
-7. CoinIn Cero
+4. Asistentes
+5. Comps
+6. Análisis general
+7. Coin In
+8. Coin In Cero
+
+(Control sigue pendiente de definición: FUNCTIONAL_RULES §14.)
 
 El tab activo debe ser claro y visible con línea inferior oro.
+
+Reglas de posición:
+
+- Ningún elemento del header se parte en dos líneas ni se encoge; si falta
+  espacio, la navegación cede y hace scroll horizontal (sin barra visible).
+- Bajo 900 px el header pasa a dos filas: marca y acciones arriba (se ajustan
+  en varias líneas si hace falta) y las pestañas abajo, a todo el ancho, con
+  scroll horizontal.
+- Las páginas de carga también muestran el header, con la pestaña de su
+  módulo activa.
+- Los sub-menús de un módulo (`.submenu`, en `base.css`) son una sola fila;
+  en pantallas angostas hacen scroll.
 
 ---
 
@@ -344,7 +390,7 @@ Esta regla aplica a:
 |---|---|
 | Abierto | El panel ocupa entre 260px y 300px. El contenido se adapta dejando espacio. |
 | Cerrado | El panel no deja columna vacía. El contenido usa todo el ancho disponible. |
-| Móvil | El panel funciona como drawer lateral superpuesto. |
+| Móvil (≤ 900 px) | Panel superpuesto de 300 px (máx. 85 % del ancho) sobre el contenido, con sombra. Empieza **cerrado**; "Filtros" lo abre (clase `filters-open`) y Escape lo cierra. |
 | Filtro activo | Mostrar chips o resumen visible de filtros aplicados. |
 
 ### 8.2 Controles del panel
@@ -370,7 +416,12 @@ El botón debe incluir:
 </button>
 ```
 
-Cuando el panel se cierre, `aria-expanded` debe cambiar a `false`.
+Cuando el panel se cierre, `aria-expanded` debe cambiar a `false`. En móvil,
+como el panel empieza cerrado, `static/js/filters.js` lo deja en `false` al
+cargar.
+
+El fondo del panel llega hasta el final del contenido (`align-items:
+stretch` en `.dashboard-layout`).
 
 ### 8.4 CSS sugerido
 
@@ -518,6 +569,11 @@ Reglas:
 | Outline | Todos, limpiar, acciones neutras | Fondo transparente, borde visible |
 | Peligro | Eliminar, descartar | Rojo solo cuando corresponda |
 
+Tamaños: 32 px de alto por defecto (header, filtros, tablas); `.btn-lg`
+(48 px) para la acción única de una página (páginas de error); las pantallas
+de carga usan 40 px. Un enlace con aspecto de botón usa las mismas clases
+(`.btn-primary`, `.btn-secondary`), nunca estilos en línea.
+
 ---
 
 ## 12. Responsive
@@ -528,6 +584,14 @@ Reglas:
 | Tablet | Cards en 2 columnas, navegación puede comprimirse |
 | Móvil | Cards en 1 columna, filtros como drawer lateral, botones agrupados |
 
+Puntos de corte: 980 px (gráficos en 1 columna), 900 px (header en dos filas,
+filtros superpuestos, márgenes de 16 px), 560 px (KPI en 1 columna).
+
+Regla: ninguna página puede ser más ancha que la ventana. Una tabla ancha
+hace scroll **dentro de su tarjeta** (`.chart-card`, `.config-card`,
+`.tabla-scroll`, `.heatmap-scroll`), no en la página. Las columnas de grilla
+usan `minmax(0, 1fr)` para que un hijo ancho no las ensanche.
+
 ---
 
 ## 13. Accesibilidad
@@ -536,7 +600,17 @@ Reglas:
 - Los errores deben usar `role="alert"` cuando corresponda.
 - El botón Filtros debe actualizar `aria-expanded`.
 - No depender solo del color para indicar error.
-- Mantener contraste alto en textos.
+- Mantener contraste alto en textos: mínimo **4,5:1** (WCAG AA) para texto
+  normal y 3:1 para texto de 24 px o más. Combinaciones medidas:
+
+  | Texto | Fondo | Contraste |
+  |---|---|---:|
+  | `$text-helper` `#8d8d8d` | `$layer-01` / `$background` | 4,6 / 5,9 |
+  | `$text-helper` `#8d8d8d` | `$layer-02` | **3,5: no usar** → `--text-muted` (4,9) |
+  | `--text-muted` `#a8a8a8` | `$layer-02` | 4,9 |
+  | Oro `#d4af37` | `$layer-01` | 7,2 |
+  | `#525252` como texto | cualquier capa | **1,9: no usar como texto** |
+  | Mapa de calor | oro con opacidad según el valor | ≥ 4,5 con blanco hasta 0,69 de intensidad y negro desde ahí |
 - El sistema debe poder navegarse con teclado.
 
 ---
@@ -563,3 +637,46 @@ Reglas:
 Cuando la IA trabaje en interfaz, debe consultar este archivo.  
 Cuando la IA trabaje en backend, estructura del código, Flask, Neon.tech o despliegue, debe consultar `ARCHITECTURE.md`.  
 Cuando la IA trabaje en columnas, Excel, Jornada, ID único o reglas de datos, debe consultar `FUNCTIONAL_RULES.md`.
+
+---
+
+## 16. Revisión visual del 31-12-2026
+
+Revisión de 29 pantallas a 1440 px y 20 a 390 px (detalle técnico en
+DESARROLLO.md §19).
+
+### 16.1 Aplicado
+
+- Header sin textos partidos a 1440 px y en dos filas bajo 900 px (§7.2).
+- Panel de filtros a todo el alto y superpuesto en móvil (§8).
+- Ninguna página más ancha que la ventana; tablas con scroll dentro de su
+  tarjeta (§12).
+- Contraste AA en enlaces de error, mapa de calor, ceros, placeholders y
+  etiquetas (§13).
+- IBM Plex servida en local, controles y gráficos con la misma fuente,
+  monoespaciada solo para cifras (§3).
+- Colores como variables (§2) y una sola definición de sub-menú, botón de
+  icono y avisos flash (`base.css`). Avisos de éxito en verde, como pide §2.3.
+- Login en móvil: sin las tarjetas decorativas, el formulario queda en la
+  primera pantalla.
+
+### 16.2 Pendiente de decisión o de aplicar
+
+- Tres familias de tabla (`record-table`, `tabla-detalle`, `config-table`)
+  con tamaños y rellenos distintos: unificar en una base.
+- Títulos: los de página van a 18 px en los dashboards (este documento pide
+  20 px) y los de tarjeta a 15 px en negrita (pide 14 px / 600).
+- Márgenes fuera de la escala de 8 px (6, 10, 14, 18, 20 px).
+- Iconos emoji de colores en los títulos de tarjeta, frente a los SVG
+  monocromos del header.
+
+### 16.3 Paleta de gráficos (pendiente)
+
+Hoy está definida en 7 lugares (5 repositorios Python, `charts.js` y
+`dashboard.css`). Usa rojo y verde como colores de categoría, aunque en la
+interfaz significan error y éxito. Se repite desde la 8.ª categoría (Comps
+tiene 14) y la misma métrica cambia de color según el gráfico (monto: oro en
+las KPI, verde en "por mes" y naranja en "por hora"). Propuesta: una sola
+paleta, en un único lugar, sin rojo ni verde entre las categorías y con un
+color fijo por métrica.
+

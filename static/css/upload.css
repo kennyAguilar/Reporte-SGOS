@@ -10,9 +10,9 @@
 
 /* Card principal: $layer-01 sobre $background, borde $layer-02. */
 .upload-card {
-  background: #262626;
-  border: 1px solid #393939;
-  border-left: 3px solid #d4af37; /* acento oro de card principal */
+  background: var(--layer-01);
+  border: 1px solid var(--layer-02);
+  border-left: 3px solid var(--gold); /* acento oro de card principal */
   padding: 24px;
 }
 
@@ -21,7 +21,7 @@
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #8d8d8d;
+  color: var(--text-helper);
   margin-bottom: 4px;
 }
 
@@ -29,18 +29,18 @@
   font-size: 20px;
   font-weight: 400;
   margin: 0 0 8px;
-  color: #f4f4f4;
+  color: var(--text-primary);
 }
 
 .upload-card p.sub {
-  color: #c6c6c6;
+  color: var(--text-secondary);
   margin: 0 0 24px;
   font-size: 14px;
   line-height: 1.5;
 }
 
 .upload-card p.sub strong {
-  color: #f4f4f4;
+  color: var(--text-primary);
   font-weight: 600;
 }
 
@@ -52,7 +52,7 @@
   display: block;
   font-size: 12px;
   font-weight: 500;
-  color: #c6c6c6;
+  color: var(--text-secondary);
   margin-bottom: 8px;
 }
 
@@ -60,22 +60,22 @@
 .upload-field input[type="file"] {
   width: 100%;
   padding: 16px;
-  background: #393939;
-  border: 1px dashed #6f6f6f;
-  color: #f4f4f4;
+  background: var(--layer-02);
+  border: 1px dashed var(--border-strong);
+  color: var(--text-primary);
   font-size: 14px;
   cursor: pointer;
 }
 
 .upload-field input[type="file"]:hover {
-  background: #525252;
-  border-color: #d4af37;
+  background: var(--layer-03);
+  border-color: var(--gold);
 }
 
 .upload-field input[type="file"]::file-selector-button {
-  background: #525252;
-  color: #f4f4f4;
-  border: 1px solid #6f6f6f;
+  background: var(--layer-03);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
   padding: 6px 12px;
   margin-right: 12px;
   font-size: 12px;
@@ -83,12 +83,12 @@
 }
 
 .upload-field input[type="file"]::file-selector-button:hover {
-  background: #6f6f6f;
+  background: var(--border-strong);
 }
 
 .upload-hint {
   font-size: 12px;
-  color: #8d8d8d;
+  color: var(--text-helper);
   margin-top: 8px;
   line-height: 1.5;
 }
@@ -98,66 +98,21 @@
   gap: 12px;
 }
 
-/* Botón primario oro y secundario oscuro (DESIGN.md 11). */
-.upload-actions .btn-primary {
-  height: 40px;
-  padding: 0 24px;
-  background: #d4af37;
-  color: #161616;
-  border: none;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.upload-actions .btn-primary:hover {
-  background: #e0bd48;
-}
-
-.upload-actions .btn-primary:active {
-  background: #b8922d;
-}
-
+/* Botones de base.css (DESIGN.md §11) en tamaño grande: es la acción
+   principal de la pantalla. Los avisos flash también vienen de base.css. */
+.upload-actions .btn-primary,
 .upload-actions .btn-secondary {
   height: 40px;
   padding: 0 24px;
-  display: inline-flex;
-  align-items: center;
-  background: #393939;
-  color: #f4f4f4;
-  border: 1px solid #525252;
   font-size: 14px;
-  text-decoration: none;
-  cursor: pointer;
 }
 
-.upload-actions .btn-secondary:hover {
-  background: #525252;
-}
+@media (max-width: 560px) {
+  .upload-wrap {
+    margin: 24px auto;
+  }
 
-/* Mensajes flash en tema oscuro, con los colores de soporte de Carbon. */
-.flash-container {
-  max-width: 720px;
-  margin: 24px auto 0;
-  padding: 0 16px;
-}
-
-.flash {
-  padding: 12px 16px;
-  margin-bottom: 8px;
-  font-size: 14px;
-  line-height: 1.5;
-  background: #262626;
-  color: #f4f4f4;
-  border: 1px solid #393939;
-  border-left: 3px solid #8d8d8d;
-}
-
-.flash--success {
-  border-left-color: #24a148;
-}
-
-.flash--error {
-  border-left-color: #da1e28;
-  color: #ffb3b8;
+  .upload-card {
+    padding: 16px;
+  }
 }

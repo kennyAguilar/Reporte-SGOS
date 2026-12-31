@@ -1,27 +1,127 @@
-/* SGOS — Tokens de color Carbon Gray 100 (DESIGN.md §2) */
+/* SGOS — Tokens de color Carbon Gray 100 (DESIGN.md §2) y tipografía (§3) */
+
+/* IBM Plex servida desde static/fonts (subconjunto Latin1, licencia OFL en
+   static/fonts/OFL-LICENSE.txt). Sin CDN: la CSP solo permite 'self'. */
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+  src: url("../fonts/IBMPlexSans-Light-Latin1.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("../fonts/IBMPlexSans-Regular-Latin1.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+  src: url("../fonts/IBMPlexSans-Italic-Latin1.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  src: url("../fonts/IBMPlexSans-Medium-Latin1.woff2") format("woff2");
+}
+/* 600 también cubre <strong> (700): el navegador toma el peso más cercano. */
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+  src: url("../fonts/IBMPlexSans-SemiBold-Latin1.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("../fonts/IBMPlexMono-Regular-Latin1.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  src: url("../fonts/IBMPlexMono-Medium-Latin1.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+  src: url("../fonts/IBMPlexMono-SemiBold-Latin1.woff2") format("woff2");
+}
+
 :root {
+  /* Tipografía */
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "Consolas", ui-monospace, monospace; /* solo cifras */
+
   /* Superficies */
   --background: #161616;
+  --layer-00: #1f1f1f;      /* entre el fondo y layer-01: filas de grupo, podio, mapa de calor */
   --layer-01: #262626;
   --layer-02: #393939;
   --layer-03: #525252;
+  --layer-legend: #21272a;  /* tarjetas "Leyenda de cálculos" */
+
+  /* Bordes */
+  --border-subtle: #2a2a2a; /* separadores de filas, chips apagados */
+  --border-strong: #6f6f6f; /* zona de carga de archivo */
 
   /* Texto */
   --text-primary: #f4f4f4;
   --text-secondary: #c6c6c6;
-  --text-helper: #8d8d8d;
+  --text-muted: #a8a8a8;    /* ayuda sobre layer-02 (4,9:1) y texto atenuado */
+  --text-helper: #8d8d8d;   /* ayuda sobre background / layer-01 (4,6:1) */
   --text-error: #ffb3b8;
+  --text-on-color: #161616; /* texto sobre oro u otros colores claros */
 
   /* Acentos */
   --gold: #d4af37;
   --gold-hover: #e0bd48;
   --gold-active: #b8922d;
+  --gold-tint: rgba(212, 175, 55, 0.10); /* fila resaltada (hora pico) */
 
   /* Estados */
   --support-success: #24a148;
   --support-error: #da1e28;
   --support-warning: #f1c21b;
   --support-info: #0043ce;
+
+  /* Estados legibles sobre fondo oscuro (texto, bordes de acento) */
+  --text-success: #42be65;  /* variación ▲, índice alto */
+  --text-danger: #ff8389;   /* variación ▼, índice bajo */
+  --danger: #fa4d56;        /* borde de alerta, botón de peligro */
+
+  /* Avisos: fondo / borde / texto */
+  --notice-info-bg: #1c2a33;
+  --notice-info-border: #2d4450;
+  --notice-warn-bg: #33291c;
+  --notice-warn-border: #6b4d1f;
+  --notice-warn-text: #e8d3a6;
+  --notice-warn-code: #241c11;
+  --notice-error-bg: #2d1b1d;
+  --notice-error-border: #6f2a2f;
+  --notice-ok-bg: #16261b;
+  --notice-ok-border: #1f4a2c;
+
+  /* Etiquetas de estado (fondo; el texto usa los tokens de arriba) */
+  --tag-ok-bg: #1f4a2c;
+  --tag-ok-text: #6fdc8c;
+  --tag-warn-bg: #4a3a14;
+  --tag-bad-bg: #4a1f23;
+
+  /* Medalla de bronce del podio */
+  --medal-bronze: #b06a2c;
 }
 
 * {
@@ -35,10 +135,24 @@ body {
 }
 
 body {
-  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  font-family: var(--font-sans);
   background: var(--background);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Los controles de formulario no heredan la fuente por defecto (usaban la
+   del navegador). Cada componente fija luego su propio tamaño. */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
 }
 
 /* Interruptor "Filas totales" apagado (templates/base.html). */

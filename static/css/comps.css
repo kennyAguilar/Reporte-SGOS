@@ -13,11 +13,11 @@
 .tabla-detalle thead th {
   text-align: left;
   padding: 12px 16px;
-  color: #8d8d8d;
+  color: var(--text-helper);
   font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  border-bottom: 1px solid #393939;
+  border-bottom: 1px solid var(--layer-02);
   white-space: nowrap;
 }
 
@@ -28,24 +28,24 @@
 
 .tabla-detalle tbody td {
   padding: 11px 16px;
-  border-bottom: 1px solid #2a2a2a;
-  color: #e0e0e0;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
 }
 
 /* Fila de categoría (grupo): clicable para expandir. */
 .tabla-detalle .fila-grupo {
   cursor: pointer;
-  background: #1f1f1f;
+  background: var(--layer-00);
   transition: background 120ms ease;
 }
 
 .tabla-detalle .fila-grupo:hover {
-  background: #262626;
+  background: var(--layer-01);
 }
 
 .tabla-detalle .fila-grupo .col-nombre {
   font-weight: 600;
-  color: #f4f4f4;
+  color: var(--text-primary);
 }
 
 /* Triángulo indicador. */
@@ -53,7 +53,7 @@
   display: inline-block;
   width: 14px;
   margin-right: 8px;
-  color: #d4af37;
+  color: var(--gold);
   transition: transform 120ms ease;
 }
 
@@ -63,13 +63,13 @@
 
 /* Filas de detalle (productos). */
 .tabla-detalle .fila-detalle td {
-  background: #161616;
-  color: #c6c6c6;
+  background: var(--background);
+  color: var(--text-secondary);
 }
 
 .tabla-detalle .col-hijo {
   padding-left: 40px;
-  color: #a8a8a8;
+  color: var(--text-muted);
 }
 
 /* Etiqueta de área del jefe (Entrega). */
@@ -79,7 +79,7 @@
   padding: 1px 8px;
   font-size: 11px;
   border-radius: 10px;
-  background: #2a2a2a;
-  color: #8d8d8d;
+  background: var(--border-subtle);
+  color: var(--text-muted); /* 6,0:1; helper daba 4,3:1 */
   vertical-align: middle;
 }

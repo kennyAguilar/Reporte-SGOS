@@ -9,35 +9,11 @@
   padding: 24px 16px 48px;
 }
 
-/* Sub-menú de pestañas (mismo estilo que el dashboard de Getnet). */
-.config-main .submenu {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--layer-03);
-  margin-bottom: 24px;
-}
-
-.config-main .submenu a {
-  padding: 10px 16px;
-  color: var(--text-secondary);
-  text-decoration: none;
-  font-size: 14px;
-  border-bottom: 2px solid transparent;
-  transition: color 120ms ease, border-color 120ms ease;
-}
-
-.config-main .submenu a:hover {
-  color: var(--text-primary);
-  background: var(--layer-01);
-}
-
-.config-main .submenu a.active {
-  color: var(--text-primary);
-  border-bottom-color: var(--gold);
-}
+/* El sub-menú de pestañas (.submenu) está en base.css. */
 
 /* Tarjetas */
 .config-card {
+  overflow-x: auto; /* las tablas hacen scroll dentro de la tarjeta */
   background: var(--layer-01);
   border: 1px solid var(--layer-02);
   border-radius: 4px;
@@ -138,7 +114,10 @@
 .config-table th.num,
 .config-table td.num {
   text-align: right;
-  font-family: "IBM Plex Mono", "Consolas", ui-monospace, monospace;
+}
+
+.config-table td.num {
+  font-family: var(--font-mono);
   font-feature-settings: "tnum";
 }
 
@@ -157,19 +136,7 @@
   color: var(--text-helper);
 }
 
-/* Botón de solo icono (engranaje del header) */
-.btn-icon {
-  padding: 0 8px;
-}
-
-.btn-icon svg {
-  margin-right: 0;
-}
-
-.btn-icon.active {
-  border-color: var(--gold);
-  color: var(--gold);
-}
+/* El botón de solo icono del header (.btn-icon) está en base.css. */
 
 /* Jefaturas: fila editable + acciones */
 .config-table td.estado .jefatura-row-form {
@@ -181,7 +148,7 @@
   padding: 6px 8px;
   border: 1px solid var(--layer-02);
   border-radius: 4px;
-  background: var(--field-01, var(--layer-01));
+  background: var(--layer-01);
   color: var(--text-primary);
   font-size: 13px;
   max-width: 150px;
@@ -194,17 +161,17 @@
 
 .btn-danger {
   padding: 6px 12px;
-  border: 1px solid #fa4d56;
+  border: 1px solid var(--danger);
   border-radius: 4px;
   background: transparent;
-  color: #fa4d56;
+  color: var(--danger);
   font-size: 13px;
   cursor: pointer;
 }
 
 .btn-danger:hover {
-  background: #fa4d56;
-  color: #fff;
+  background: var(--danger);
+  color: var(--text-primary);
 }
 
 /* --- Aviso de error de base de datos --- */
@@ -217,9 +184,9 @@
 }
 
 .config-alert--error {
-  background: #3a1d1f;
-  border: 1px solid #6f2a2f;
-  color: #ffb3b8;
+  background: var(--notice-error-bg);
+  border: 1px solid var(--notice-error-border);
+  color: var(--text-error);
 }
 
 /* --- Barra de herramientas sobre una tabla (buscador + contador) --- */
@@ -246,7 +213,7 @@
 }
 
 .config-search::placeholder {
-  color: var(--text-helper);
+  color: var(--text-muted);
 }
 
 .config-count {
@@ -269,12 +236,12 @@
 
 .tag--yo {
   background: var(--gold);
-  color: #161616;
+  color: var(--text-on-color);
 }
 
 .tag--warn {
-  background: #4a3a14;
-  color: #f1c21b;
+  background: var(--tag-warn-bg);
+  color: var(--support-warning);
 }
 
 .tag-btn {
@@ -310,7 +277,7 @@
 }
 
 .config-table tr.is-warning td:nth-child(3) {
-  color: #f1c21b;
+  color: var(--support-warning);
 }
 
 .switch.is-disabled {

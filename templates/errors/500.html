@@ -2,10 +2,14 @@
 
 {% block title %}Error del servidor — SGOS{% endblock %}
 
+{% block styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+{% endblock %}
+
 {% block body %}
-<main style="padding: 48px; text-align: center;">
-  <h1 style="font-size: 48px; color: var(--support-error); margin: 0;">500</h1>
-  <p style="color: var(--text-secondary);">No fue posible procesar la solicitud. Intente nuevamente o contacte al administrador.</p>
-  <a class="login-submit" style="display:inline-block; width:auto; padding:0 24px; line-height:48px; text-decoration:none;" href="{{ url_for('home.index') }}">Volver al inicio</a>
+<main class="error-page">
+  <h1 class="error-code error-code--danger">500</h1>
+  <p>No fue posible procesar la solicitud. Intente nuevamente o contacte al administrador.</p>
+  <a class="btn-primary btn-lg" href="{{ url_for('home.index') }}">Volver al inicio</a>
 </main>
 {% endblock %}

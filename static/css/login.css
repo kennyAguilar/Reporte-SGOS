@@ -225,4 +225,10 @@
   .login-hero h1 {
     font-size: 28px;
   }
+
+  /* Las tarjetas de módulos son decorativas: en una sola columna empujaban
+     el formulario fuera de la primera pantalla. */
+  .hero-modules {
+    display: none;
+  }
 }

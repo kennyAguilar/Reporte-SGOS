@@ -3,13 +3,14 @@
 /* Layout: panel de filtros (izq) + contenido (der) */
 .dashboard-layout {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 0;
-  align-items: start;
+  /* stretch: el fondo del panel llega hasta el final del contenido. */
+  align-items: stretch;
 }
 
 .dashboard-layout.filters-collapsed {
-  grid-template-columns: 0 1fr;
+  grid-template-columns: 0 minmax(0, 1fr);
 }
 
 /* Panel de filtros retráctil */
@@ -155,7 +156,7 @@
 }
 
 .last-file-card .label {
-  color: var(--text-helper);
+  color: var(--text-muted); /* sobre layer-02: helper no llega a 4,5:1 */
   text-transform: uppercase;
   font-size: 10px;
   letter-spacing: 0.06em;
@@ -228,7 +229,7 @@
 }
 
 .kpi-card .kpi-value {
-  font-family: "IBM Plex Mono", "Consolas", ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 24px;
   font-weight: 500;
   color: var(--text-primary);
@@ -261,11 +262,12 @@
   gap: 12px;
   font-size: 12px;
   color: var(--text-primary);
-  font-family: "IBM Plex Mono", "Consolas", ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-feature-settings: "tnum";
 }
 
 .kpi-card .kpi-extra em {
+  font-family: var(--font-sans); /* la etiqueta no es una cifra */
   font-style: normal;
   color: var(--text-helper);
 }
@@ -329,7 +331,7 @@
 
 .donut-legend strong {
   color: var(--text-primary);
-  font-family: "IBM Plex Mono", "Consolas", ui-monospace, monospace;
+  font-family: var(--font-mono);
 }
 
 /* Estado vacío */
@@ -344,24 +346,42 @@
 
 /* Responsive */
 @media (max-width: 900px) {
+  /* Filtros como panel superpuesto (DESIGN.md §8.1 "Móvil"): no ocupa
+     columna; se abre sobre el contenido con el botón "Filtros" y empieza
+     cerrado (static/js/filters.js usa la clase filters-open). */
   .dashboard-layout,
   .dashboard-layout.filters-collapsed {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    position: relative;
   }
 
   .filters-panel {
-    min-height: auto;
-    border-right: none;
-    border-bottom: 1px solid var(--layer-02);
+    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 50;
+    width: min(300px, 85vw);
+    min-height: 0;
+    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.5);
+  }
+
+  .dashboard-layout.filters-open .filters-panel {
+    display: block;
+  }
+
+  .dashboard-main {
+    padding: 16px;
   }
 
   .kpi-grid {
-    grid-template-columns: repeat(2, minmax(160px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 560px) {
   .kpi-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
