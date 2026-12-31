@@ -15,6 +15,7 @@ from datetime import datetime
 from flask import Blueprint, render_template, request
 
 from core.auth import current_user, login_required
+from core.consultas import consulta_segura as _safe
 from repositories import premios_repository, upload_repository
 
 premios_bp = Blueprint("premios", __name__, url_prefix="/premios")
@@ -24,18 +25,6 @@ MESES = [
     (5, "Mayo"), (6, "Junio"), (7, "Julio"), (8, "Agosto"),
     (9, "Septiembre"), (10, "Octubre"), (11, "Noviembre"), (12, "Diciembre"),
 ]
-
-
-def _safe(func, *args, **kwargs):
-    """Ejecuta una consulta degradando a None ante cualquier error.
-
-    Si la tabla aún no tiene datos, la vista muestra el estado vacío en lugar
-    de romperse.
-    """
-    try:
-        return func(*args, **kwargs)
-    except Exception:
-        return None
 
 
 def _contexto_filtros():

@@ -314,6 +314,9 @@ SESSION_LIFETIME_HOURS=12       # horas sin actividad hasta cerrar la sesión
 SESSION_COOKIE_SECURE=          # vacío = true en producción, false en desarrollo
 MAX_CONTENT_LENGTH_MB=20        # tamaño máximo de un Excel subido (413 si se supera)
 CSP_MODO=enforce                # enforce | report | off
+
+# Operación (opcional)
+LOG_LEVEL=INFO                  # INFO | WARNING | ERROR (core/logs.py)
 HOST=0.0.0.0                    # solo `python app.py`; 127.0.0.1 activa el depurador
 ```
 
@@ -461,6 +464,18 @@ Reglas:
 - el usuario ve mensajes claros y breves;
 - no mostrar trazas internas de Python en producción;
 - cada módulo debe indicar qué archivo o columna generó el problema.
+
+Implementación (detalle en DESARROLLO.md §15):
+
+- `core/logs.py` configura un único handler a stderr (lo que muestra el panel
+  de Seenode/Render), con nivel `LOG_LEVEL`. Cada módulo usa
+  `logging.getLogger(__name__)` o `current_app.logger`.
+- `core/consultas.py` (`consulta_segura`, importada como `_safe` en las
+  vistas): si una consulta falla, la sección queda vacía y el error va al log
+  con su traza. **Nunca** `except Exception: pass`: como mínimo
+  `logger.exception(...)`.
+- Se registran inicios de sesión, cargas (resumen y rechazos) y cada cambio
+  en Configuración con el usuario que lo hizo; nunca contraseñas ni hashes.
 
 ---
 

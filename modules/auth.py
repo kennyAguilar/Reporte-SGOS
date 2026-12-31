@@ -51,6 +51,11 @@ def _autenticar(username, password):
         )
 
     if not user or not check_password_hash(user["password_hash"], password):
+        current_app.logger.warning(
+            "Login fallido: usuario %r (%s)",
+            username,
+            "contraseña incorrecta" if user else "no existe",
+        )
         if limite_login.registrar_fallo(username):
             current_app.logger.warning(
                 "Login: usuario %r bloqueado por %s intentos fallidos",
@@ -61,13 +66,15 @@ def _autenticar(username, password):
 
     limite_login.limpiar(username)
     if not user.get("activo", True):
+        current_app.logger.warning("Login rechazado: usuario %r desactivado", username)
         return "Tu cuenta está desactivada. Contacta al administrador."
 
     iniciar_sesion(user)
+    current_app.logger.info("Login: %r inició sesión", user["username"])
     try:
         update_last_login(user["id"])
-    except Exception:
-        pass  # no impide el ingreso
+    except Exception:  # no impide el ingreso
+        current_app.logger.exception("Login: no se pudo guardar last_login_at de %r", username)
     return None
 
 
@@ -100,6 +107,8 @@ def login():
 
 @auth_bp.route("/logout")
 def logout():
+    if session.get("username"):
+        current_app.logger.info("Logout: %r cerró sesión", session.get("username"))
     session.clear()
     return redirect(url_for("auth.login"))
 
@@ -125,6 +134,7 @@ def mi_password():
                 else:
                     nuevo_hash = generate_password_hash(nueva)
                     update_password(user["id"], nuevo_hash)
+                    current_app.logger.info("Mi contraseña: %r cambió su contraseña", user["username"])
                     # Esta sesión sigue abierta; las de otros equipos se cierran.
                     renovar_huella(nuevo_hash)
                     flash(

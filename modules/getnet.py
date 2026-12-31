@@ -16,6 +16,7 @@ from datetime import datetime
 from flask import Blueprint, render_template, request
 
 from core.auth import current_user, login_required
+from core.consultas import consulta_segura as _safe
 from repositories import getnet_repository, upload_repository
 
 getnet_bp = Blueprint("getnet", __name__, url_prefix="/getnet")
@@ -25,18 +26,6 @@ MESES = [
     (5, "Mayo"), (6, "Junio"), (7, "Julio"), (8, "Agosto"),
     (9, "Septiembre"), (10, "Octubre"), (11, "Noviembre"), (12, "Diciembre"),
 ]
-
-
-def _safe(func, *args, **kwargs):
-    """Ejecuta una consulta degradando a None ante cualquier error.
-
-    Si la tabla no tiene datos o aún no está el esquema, el dashboard muestra el
-    estado vacío en lugar de romperse.
-    """
-    try:
-        return func(*args, **kwargs)
-    except Exception:
-        return None
 
 
 def _contexto_filtros():

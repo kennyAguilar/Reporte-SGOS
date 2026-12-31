@@ -191,6 +191,42 @@ def _rechazar_ids_numericos(df, columna, primera_fila_excel):
     )
 
 
+def _registrar_carga(tipo, archivo, rows_total, resultado, errores):
+    """Anota la carga en `upload_log` y deja el resumen en el log de la app.
+
+    Un fallo al escribir en upload_log no debe romper una carga que ya se
+    guardó: se registra el error y se sigue (antes se descartaba sin aviso).
+    """
+    usuario = (current_user() or {}).get("username") or "desconocido"
+    current_app.logger.info(
+        "Carga %s: archivo=%r usuario=%r procesados=%s insertados=%s "
+        "duplicados=%s filas_con_error=%s",
+        tipo, archivo.filename, usuario, rows_total,
+        resultado["inserted"], resultado["skipped"], len(errores),
+    )
+    if errores:
+        current_app.logger.warning(
+            "Carga %s: ejemplos de filas omitidas: %s", tipo, " | ".join(errores[:5])
+        )
+    try:
+        upload_repository.registrar_carga(
+            tipo=tipo,
+            archivo=archivo.filename,
+            usuario=usuario,
+            rows_total=rows_total,
+            rows_inserted=resultado["inserted"],
+            rows_skipped=resultado["skipped"],
+        )
+    except Exception:
+        current_app.logger.exception("Carga %s: no se pudo registrar en upload_log", tipo)
+
+
+def _avisar(mensaje):
+    """Muestra el error de la carga al usuario y lo deja en el log (WARNING)."""
+    current_app.logger.warning("Carga %s rechazada: %s", request.path, mensaje)
+    flash(mensaje, "error")
+
+
 def _converters_texto(archivo, columnas, **opciones_lectura):
     """Arma el `converters` que obliga a leer ciertas columnas como texto.
 
@@ -253,22 +289,19 @@ def upload():
         convert = _converters_texto(archivo, ["Id Cliente"], **opciones)
         df = pd.read_excel(archivo, converters=convert, **opciones)
     except Exception as exc:
-        flash(f"No se pudo leer el Excel: {exc}", "error")
+        _avisar(f"No se pudo leer el Excel: {exc}")
         return redirect(url_for("upload.upload"))
 
     # 3) Validar columnas requeridas; avisar exactamente cuál falta.
     faltantes = [c for c in COLUMNAS_REQUERIDAS if c not in df.columns]
     if faltantes:
-        flash(
-            "Faltan columnas requeridas en el Excel: " + ", ".join(faltantes),
-            "error",
-        )
+        _avisar("Faltan columnas requeridas en el Excel: " + ", ".join(faltantes))
         return redirect(url_for("upload.upload"))
 
     # 3b) Rechazar el archivo si el Id Cliente viene como número (dígitos perdidos).
     rechazo = _rechazar_ids_numericos(df, "Id Cliente", 3)
     if rechazo:
-        flash(rechazo, "error")
+        _avisar(rechazo)
         return redirect(url_for("upload.upload"))
 
     # 4) Recorrer filas, limpiar y transformar.
@@ -310,7 +343,7 @@ def upload():
     # Si ninguna fila válida, avisamos.
     if not filas:
         detalle = " ".join(errores[:5]) if errores else ""
-        flash(f"No se encontraron filas válidas para cargar. {detalle}", "error")
+        _avisar(f"No se encontraron filas válidas para cargar. {detalle}")
         return redirect(url_for("upload.upload"))
 
     # 5) Insertar evitando duplicados.
@@ -322,18 +355,7 @@ def upload():
         return redirect(url_for("upload.upload"))
 
     # 6) Registrar la carga en upload_log.
-    usuario = (current_user() or {}).get("username") or "desconocido"
-    try:
-        upload_repository.registrar_carga(
-            tipo="getnet",
-            archivo=archivo.filename,
-            usuario=usuario,
-            rows_total=procesados,
-            rows_inserted=resultado["inserted"],
-            rows_skipped=resultado["skipped"],
-        )
-    except Exception:
-        pass  # el registro de log no debe romper la carga
+    _registrar_carga("getnet", archivo, procesados, resultado, errores)
 
     # 7) Mostrar resumen al usuario.
     mensaje = (
@@ -370,16 +392,13 @@ def upload_premios():
     try:
         df = pd.read_excel(archivo, sheet_name=SHEET, header=1)
     except Exception as exc:
-        flash(f"No se pudo leer el Excel: {exc}", "error")
+        _avisar(f"No se pudo leer el Excel: {exc}")
         return redirect(url_for("upload.upload_premios"))
 
     # 3) Validar columnas requeridas; avisar exactamente cuál falta.
     faltantes = [c for c in COLUMNAS_REQUERIDAS_PREMIOS if c not in df.columns]
     if faltantes:
-        flash(
-            "Faltan columnas requeridas en el Excel: " + ", ".join(faltantes),
-            "error",
-        )
+        _avisar("Faltan columnas requeridas en el Excel: " + ", ".join(faltantes))
         return redirect(url_for("upload.upload_premios"))
 
     # 4) Recorrer filas, limpiar y transformar.
@@ -434,7 +453,7 @@ def upload_premios():
     # Si ninguna fila válida, avisamos.
     if not filas:
         detalle = " ".join(errores[:5]) if errores else ""
-        flash(f"No se encontraron filas válidas para cargar. {detalle}", "error")
+        _avisar(f"No se encontraron filas válidas para cargar. {detalle}")
         return redirect(url_for("upload.upload_premios"))
 
     # 5) Insertar evitando duplicados (crea la tabla si aún no existe).
@@ -447,18 +466,7 @@ def upload_premios():
         return redirect(url_for("upload.upload_premios"))
 
     # 6) Registrar la carga en upload_log.
-    usuario = (current_user() or {}).get("username") or "desconocido"
-    try:
-        upload_repository.registrar_carga(
-            tipo="premios",
-            archivo=archivo.filename,
-            usuario=usuario,
-            rows_total=procesados,
-            rows_inserted=resultado["inserted"],
-            rows_skipped=resultado["skipped"],
-        )
-    except Exception:
-        pass  # el registro de log no debe romper la carga
+    _registrar_carga("premios", archivo, procesados, resultado, errores)
 
     # 7) Mostrar resumen al usuario.
     mensaje = (
@@ -508,7 +516,7 @@ def upload_comps():
         convert = _converters_texto(archivo, ["Cliente Id"], **opciones)
         df = pd.read_excel(archivo, converters=convert, **opciones)
     except Exception as exc:
-        flash(f"No se pudo leer el Excel: {exc}", "error")
+        _avisar(f"No se pudo leer el Excel: {exc}")
         return redirect(url_for("upload.upload_comps"))
 
     # 2b) Normalizar los nombres de columna. En el Excel los encabezados pueden
@@ -520,16 +528,13 @@ def upload_comps():
     # 3) Validar columnas requeridas; avisar exactamente cuál falta.
     faltantes = [c for c in COLUMNAS_REQUERIDAS_COMPS if c not in df.columns]
     if faltantes:
-        flash(
-            "Faltan columnas requeridas en el Excel: " + ", ".join(faltantes),
-            "error",
-        )
+        _avisar("Faltan columnas requeridas en el Excel: " + ", ".join(faltantes))
         return redirect(url_for("upload.upload_comps"))
 
     # 3b) Rechazar el archivo si el Cliente Id viene como número (dígitos perdidos).
     rechazo = _rechazar_ids_numericos(df, "Cliente Id", HEADER_COMPS + 2)
     if rechazo:
-        flash(rechazo, "error")
+        _avisar(rechazo)
         return redirect(url_for("upload.upload_comps"))
 
     # 4) Recorrer filas, filtrar QUEMADO, limpiar y transformar.
@@ -598,14 +603,13 @@ def upload_comps():
     # Si ninguna fila QUEMADO válida, avisamos.
     if not filas:
         if quemados == 0:
-            flash(
+            _avisar(
                 f"No se encontraron filas con Estado 'QUEMADO' "
-                f"({leidos} fila(s) leídas).",
-                "error",
+                f"({leidos} fila(s) leídas)."
             )
         else:
             detalle = " ".join(errores[:5]) if errores else ""
-            flash(f"No se encontraron filas válidas para cargar. {detalle}", "error")
+            _avisar(f"No se encontraron filas válidas para cargar. {detalle}")
         return redirect(url_for("upload.upload_comps"))
 
     # 5) Insertar evitando duplicados (crea la tabla si aún no existe).
@@ -624,21 +628,10 @@ def upload_comps():
             pares_jefaturas
         )
     except Exception:
-        pass
+        current_app.logger.exception("Carga comps: no se pudieron rellenar las jefaturas")
 
     # 7) Registrar la carga en upload_log.
-    usuario = (current_user() or {}).get("username") or "desconocido"
-    try:
-        upload_repository.registrar_carga(
-            tipo="comps",
-            archivo=archivo.filename,
-            usuario=usuario,
-            rows_total=quemados,
-            rows_inserted=resultado["inserted"],
-            rows_skipped=resultado["skipped"],
-        )
-    except Exception:
-        pass  # el registro de log no debe romper la carga
+    _registrar_carga("comps", archivo, quemados, resultado, errores)
 
     # 8) Mostrar resumen al usuario.
     mensaje = (
@@ -699,10 +692,7 @@ def upload_coinin(sistema):
                 fila_encabezado = indice
                 break
         if fila_encabezado is None:
-            flash(
-                "No se encontró la fila de encabezado ('Gaming Date') en el Excel.",
-                "error",
-            )
+            _avisar("No se encontró la fila de encabezado ('Gaming Date') en el Excel.")
             return redirect(url_for("upload.upload_coinin", sistema=clave))
 
         archivo.seek(0)
@@ -712,22 +702,19 @@ def upload_coinin(sistema):
             pd.read_excel(archivo, converters=convert, **opciones)
         )
     except Exception as exc:
-        flash(f"No se pudo leer el Excel: {exc}", "error")
+        _avisar(f"No se pudo leer el Excel: {exc}")
         return redirect(url_for("upload.upload_coinin", sistema=clave))
 
     # 3) Validar columnas requeridas; avisar exactamente cuál falta.
     cols, faltantes = _resolver_columnas(df, COLUMNAS_REQUERIDAS_COININ)
     if faltantes:
-        flash(
-            "Faltan columnas requeridas en el Excel: " + ", ".join(faltantes),
-            "error",
-        )
+        _avisar("Faltan columnas requeridas en el Excel: " + ", ".join(faltantes))
         return redirect(url_for("upload.upload_coinin", sistema=clave))
 
     # 3b) Rechazar el archivo si el Player ID viene como número (dígitos perdidos).
     rechazo = _rechazar_ids_numericos(df, cols["Player ID"], fila_encabezado + 2)
     if rechazo:
-        flash(rechazo, "error")
+        _avisar(rechazo)
         return redirect(url_for("upload.upload_coinin", sistema=clave))
 
     # 4) Recorrer filas, limpiar y transformar.
@@ -773,7 +760,7 @@ def upload_coinin(sistema):
 
     if not filas:
         detalle = " ".join(errores[:5]) if errores else ""
-        flash(f"No se encontraron filas válidas para cargar. {detalle}", "error")
+        _avisar(f"No se encontraron filas válidas para cargar. {detalle}")
         return redirect(url_for("upload.upload_coinin", sistema=clave))
 
     # 5) Insertar evitando duplicados (crea la tabla si aún no existe).
@@ -788,18 +775,7 @@ def upload_coinin(sistema):
         return redirect(url_for("upload.upload_coinin", sistema=clave))
 
     # 6) Registrar la carga en upload_log.
-    usuario = (current_user() or {}).get("username") or "desconocido"
-    try:
-        upload_repository.registrar_carga(
-            tipo=f"coinin_{clave}",
-            archivo=archivo.filename,
-            usuario=usuario,
-            rows_total=procesados,
-            rows_inserted=resultado["inserted"],
-            rows_skipped=resultado["skipped"],
-        )
-    except Exception:
-        pass  # el registro de log no debe romper la carga
+    _registrar_carga(f"coinin_{clave}", archivo, procesados, resultado, errores)
 
     # 7) Mostrar resumen al usuario.
     mensaje = (
@@ -843,22 +819,19 @@ def upload_mesas():
         convert = _converters_texto(archivo, ["ID_CLIENTE"], **opciones)
         df = _normalizar_columnas(pd.read_excel(archivo, converters=convert, **opciones))
     except Exception as exc:
-        flash(f"No se pudo leer el Excel: {exc}", "error")
+        _avisar(f"No se pudo leer el Excel: {exc}")
         return redirect(url_for("upload.upload_mesas"))
 
     # 3) Validar columnas requeridas; avisar exactamente cuál falta.
     cols, faltantes = _resolver_columnas(df, COLUMNAS_REQUERIDAS_MESAS)
     if faltantes:
-        flash(
-            "Faltan columnas requeridas en el Excel: " + ", ".join(faltantes),
-            "error",
-        )
+        _avisar("Faltan columnas requeridas en el Excel: " + ", ".join(faltantes))
         return redirect(url_for("upload.upload_mesas"))
 
     # 3b) Rechazar el archivo si el ID_CLIENTE viene como número (dígitos perdidos).
     rechazo = _rechazar_ids_numericos(df, cols["ID_CLIENTE"], 2)
     if rechazo:
-        flash(rechazo, "error")
+        _avisar(rechazo)
         return redirect(url_for("upload.upload_mesas"))
 
     # 4) Recorrer filas, limpiar y transformar.
@@ -905,7 +878,7 @@ def upload_mesas():
     # Si ninguna fila válida, avisamos.
     if not filas:
         detalle = " ".join(errores[:5]) if errores else ""
-        flash(f"No se encontraron filas válidas para cargar. {detalle}", "error")
+        _avisar(f"No se encontraron filas válidas para cargar. {detalle}")
         return redirect(url_for("upload.upload_mesas"))
 
     # 5) Insertar evitando duplicados (crea la tabla si aún no existe).
@@ -918,18 +891,7 @@ def upload_mesas():
         return redirect(url_for("upload.upload_mesas"))
 
     # 6) Registrar la carga en upload_log.
-    usuario = (current_user() or {}).get("username") or "desconocido"
-    try:
-        upload_repository.registrar_carga(
-            tipo="mesas",
-            archivo=archivo.filename,
-            usuario=usuario,
-            rows_total=procesados,
-            rows_inserted=resultado["inserted"],
-            rows_skipped=resultado["skipped"],
-        )
-    except Exception:
-        pass  # el registro de log no debe romper la carga
+    _registrar_carga("mesas", archivo, procesados, resultado, errores)
 
     # 7) Mostrar resumen al usuario (con ejemplos de error para poder
     #    diagnosticar sin tener que revisar logs del servidor).

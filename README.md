@@ -23,6 +23,8 @@ Aplicación web interna para procesar, analizar y visualizar reportes de operaci
 │   ├── csrf.py                 # Protección CSRF (token en sesión + before_request)
 │   ├── seguridad.py            # Cabeceras HTTP (CSP, HSTS…) y páginas de error 400/413/503
 │   ├── limite_login.py         # Bloqueo tras 5 intentos de login fallidos
+│   ├── logs.py                 # Configuración del logging (stderr, LOG_LEVEL)
+│   ├── consultas.py            # consulta_segura(): la consulta falla -> sección vacía + log
 │   ├── database.py             # get_connection() → Neon PostgreSQL
 │   ├── formato.py              # Helpers de formato (pesos, fechas)
 │   └── sgos_parse.py           # Limpieza y normalización de Excel
@@ -80,6 +82,8 @@ Aplicación web interna para procesar, analizar y visualizar reportes de operaci
 │       ├── filters.js          # Sidebar de filtros (año/mes)
 │       ├── login.js
 │       └── upload.js           # Avisa antes de subir un Excel que supera el máximo
+├── db/
+│   └── schema.sql              # Esquema completo de la base (las 10 tablas)
 ├── tests/                      # Pruebas automáticas (unittest, sin tocar la base real)
 ├── set_password.py             # Utilidad: restablecer contraseña de usuario
 ├── normalizar_ids_premios.py   # Utilidad: quitar el ".0" de los id_unico de Premios
@@ -130,6 +134,7 @@ Variables opcionales de seguridad (con su valor por defecto; ver `.env.example`)
 | `MAX_CONTENT_LENGTH_MB` | `20` | Tamaño máximo de un Excel subido |
 | `CSP_MODO` | `enforce` | `enforce` / `report` / `off` para la Content-Security-Policy |
 | `HOST` | `0.0.0.0` | Dónde escucha `python app.py` (solo desarrollo) |
+| `LOG_LEVEL` | `INFO` | Detalle del log: `INFO`, `WARNING` o `ERROR` |
 
 ### 4. Arrancar el servidor
 
@@ -210,6 +215,42 @@ confirmación:
 .\.venv\Scripts\python.exe normalizar_ids_premios.py
 .\.venv\Scripts\python.exe normalizar_ids_premios.py --aplicar
 ```
+
+### Recrear la base desde cero
+
+[db/schema.sql](db/schema.sql) tiene las 10 tablas tal como están en
+producción. Solo crea lo que falta (no borra ni modifica datos):
+
+```powershell
+psql $env:DATABASE_URL -f db/schema.sql
+```
+
+## Logs
+
+La app escribe en la salida de errores, que es lo que muestra el panel de
+**Logs** del servicio en Seenode (o la terminal en desarrollo):
+
+```text
+2026-12-31 10:00:37 INFO [app] Login: 'ana' inició sesión
+2026-12-31 10:02:11 INFO [app] Carga premios: archivo='mar.xlsx' usuario='ana' procesados=812 insertados=812 duplicados=0 filas_con_error=0
+2026-12-31 10:05:40 INFO [modules.config] Configuración: 'admin' — Usuario «pedro» desactivado.
+2026-12-31 10:06:02 ERROR [core.consultas] Falló la consulta repositories.getnet_repository.get_kpis (+ traza)
+```
+
+- **INFO**: inicios y cierres de sesión, cargas de Excel y cada cambio en
+  Configuración (quién hizo qué).
+- **WARNING**: logins fallidos o bloqueados, cargas rechazadas y filas omitidas.
+- **ERROR**: consultas o guardados que fallaron, con su traza completa.
+
+Nunca se registran contraseñas ni hashes. Para ver menos detalle, define
+`LOG_LEVEL=WARNING`.
+
+## Dependencias
+
+`requirements.txt` fija **versiones exactas** (pandas 2.3.3, numpy 2.4.6,
+psycopg2-binary 2.9.13…), todas con paquetes para Python 3.12, 3.13 y 3.14.
+Para actualizar una: cámbiala ahí, instálala en `.venv` y corre las pruebas
+antes de desplegar.
 
 ## Pruebas
 

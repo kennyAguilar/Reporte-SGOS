@@ -685,7 +685,57 @@ CSP.
 
 ---
 
-## 15. Pendiente
+## 15. Operación: dependencias, logs y esquema ✅
+
+Revisión del 31-12-2026, sección 3.
+
+### 15.1 Versiones exactas en `requirements.txt`
+
+Antes decía `pandas>=2.2.2`: cada deploy instalaba la versión más nueva
+disponible (ya existía pandas 3.x, con cambios en cómo se leen y convierten los
+datos) sin haberla probado nunca. Ahora todas las versiones son exactas y se
+eligieron para que tengan paquetes precompilados en Linux para Python 3.12,
+3.13 y 3.14:
+
+- `pandas==2.3.3` (la última 2.x; `2.2.2` no tiene paquete para Python 3.13),
+- `numpy==2.4.6` (antes no estaba fijada: venía con pandas),
+- `psycopg2-binary==2.9.13` (`2.9.9` no tiene paquete para Python 3.13).
+
+Se probaron con las pruebas automáticas y cargando todas las páginas contra la
+base real en modo solo lectura.
+
+### 15.2 Logging ([core/logs.py](core/logs.py))
+
+Antes los errores se descartaban en ~30 lugares (`except Exception: pass` o
+`return None`): si una consulta fallaba, el dashboard mostraba "sin datos" y
+nadie se enteraba. Ahora:
+
+- Un único handler a stderr (el panel de logs de Seenode), formato
+  `fecha NIVEL [módulo] mensaje`, nivel con `LOG_LEVEL`.
+- `configurar_logging(app.name)` se llama justo después de crear la app y
+  antes de usar `app.logger`: así Flask no agrega su propio handler y cada
+  línea sale **una vez** (con `gunicorn` y con `python app.py`).
+- [core/consultas.py](core/consultas.py): `consulta_segura` reemplaza las 9
+  copias idénticas de `_safe` de las vistas y registra el error con su traza.
+- Se registran: login correcto/fallido/bloqueado/desactivado, logout, cambio
+  de la propia contraseña, cada carga (resumen, rechazos y ejemplos de filas
+  omitidas) y cada acción de Configuración con el admin que la hizo
+  (`_exito` / `_fallo` en [modules/config.py](modules/config.py)).
+- Nunca se registran contraseñas ni hashes (hay una prueba que lo verifica en
+  [tests/test_logs.py](tests/test_logs.py)).
+
+### 15.3 Esquema de la base ([db/schema.sql](db/schema.sql))
+
+`getnet`, `users` y `upload_log` no tenían su `CREATE TABLE` en ningún lado:
+solo existían en Neon. `db/schema.sql` tiene las 10 tablas copiadas del
+catálogo de producción (columnas, claves, índices); es idempotente
+(`IF NOT EXISTS`). Su sintaxis se validó contra el PostgreSQL real dentro de
+una transacción de solo lectura (cada sentencia es rechazada por "solo
+lectura" y no por error de sintaxis).
+
+---
+
+## 16. Pendiente
 
 - [ ] Módulo **COMPS** (mismo patrón que Getnet / Premios).
 - [ ] Módulo **CoinIn**.

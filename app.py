@@ -5,6 +5,7 @@ from flask import Flask, render_template
 
 from config import Config
 from core.csrf import init_csrf
+from core.logs import configurar_logging
 from core.seguridad import init_seguridad
 from modules.analisis import analisis_bp
 from modules.asistentes import asistentes_bp
@@ -22,6 +23,9 @@ from repositories import coinin_repository, config_repository, mesas_repository,
 
 def create_app():
     app = Flask(__name__)
+    # Antes de usar app.logger por primera vez (ver core/logs.py). app.name
+    # es el nombre del logger de Flask: "app" también con `python app.py`.
+    configurar_logging(app.name)
     app.config.from_object(Config)
     init_csrf(app)
     init_seguridad(app)
@@ -56,23 +60,27 @@ def create_app():
     app.register_blueprint(config_bp)
 
     # Asegura los esquemas que cada módulo necesita (tablas auxiliares).
-    # Si la BD no está disponible al arrancar, no impedimos el inicio.
-    try:
-        config_repository.ensure_schema()
-    except Exception:
-        pass
-    try:
-        premios_repository.ensure_premios_schema()
-    except Exception:
-        pass
-    try:
-        coinin_repository.ensure_coinin_schema()
-    except Exception:
-        pass
-    try:
-        mesas_repository.ensure_mesas_schema()
-    except Exception:
-        pass
+    # Si la BD no está disponible al arrancar, no impedimos el inicio, pero
+    # queda en el log (antes el error se descartaba sin aviso).
+    for asegurar in (
+        config_repository.ensure_schema,
+        premios_repository.ensure_premios_schema,
+        coinin_repository.ensure_coinin_schema,
+        mesas_repository.ensure_mesas_schema,
+    ):
+        try:
+            asegurar()
+        except Exception:
+            app.logger.exception(
+                "Arranque: no se pudo asegurar el esquema (%s.%s)",
+                asegurar.__module__,
+                asegurar.__name__,
+            )
+    app.logger.info(
+        "SGOS iniciado (FLASK_ENV=%s, CSP_MODO=%s)",
+        app.config.get("FLASK_ENV"),
+        app.config.get("CSP_MODO"),
+    )
 
     @app.errorhandler(404)
     def not_found(error):

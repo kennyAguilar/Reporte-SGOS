@@ -14,6 +14,8 @@ Toda acción se hace por POST y redirige de vuelta (patrón PRG) con un mensaje
 flash para evitar reenvíos al recargar. El cambio de la PROPIA contraseña está
 en /mi-contrasena (modules/auth.py) y lo puede usar cualquier usuario.
 """
+import logging
+
 from flask import (
     Blueprint,
     flash,
@@ -24,18 +26,28 @@ from flask import (
 )
 
 from core.auth import admin_required, current_user, renovar_huella
+from core.consultas import consulta_segura as _safe
 from modules.auth import PASSWORD_MIN, validar_password
 from repositories import config_repository
 
 config_bp = Blueprint("config", __name__, url_prefix="/configuracion")
+logger = logging.getLogger(__name__)
 
 
-def _safe(func, *args, **kwargs):
-    """Ejecuta una consulta degradando a None ante cualquier error."""
-    try:
-        return func(*args, **kwargs)
-    except Exception:
-        return None
+def _quien():
+    return (current_user() or {}).get("username") or "desconocido"
+
+
+def _exito(mensaje):
+    """Mensaje de éxito al admin + registro de auditoría (quién hizo qué)."""
+    logger.info("Configuración: %r — %s", _quien(), mensaje)
+    flash(mensaje, "success")
+
+
+def _fallo(mensaje):
+    """Llamar dentro de un `except`: registra la traza y avisa al admin."""
+    logger.exception("Configuración: %r — %s", _quien(), mensaje)
+    flash(mensaje, "error")
 
 
 @config_bp.route("/")
@@ -82,9 +94,9 @@ def toggle_slot():
         try:
             config_repository.set_slot_activo(nombre, activo)
             estado = "activado" if activo else "desactivado"
-            flash(f"«{nombre}» {estado}.", "success")
+            _exito(f"«{nombre}» {estado}.")
         except Exception:
-            flash("No se pudo actualizar el estado del slot.", "error")
+            _fallo("No se pudo actualizar el estado del slot.")
     return redirect(url_for("config.index", seccion="slots"))
 
 
@@ -104,11 +116,11 @@ def crear_usuario():
         try:
             creado = config_repository.create_user(username, password, is_admin)
             if creado:
-                flash(f"Usuario «{username}» creado.", "success")
+                _exito(f"Usuario «{username}» creado.")
             else:
                 flash(f"El usuario «{username}» ya existe.", "error")
         except Exception:
-            flash("No se pudo crear el usuario.", "error")
+            _fallo("No se pudo crear el usuario.")
     return redirect(url_for("config.index", seccion="usuarios"))
 
 
@@ -149,9 +161,9 @@ def toggle_usuario_activo():
         else:
             config_repository.set_user_activo(usuario["id"], activar)
             estado = "activado" if activar else "desactivado"
-            flash(f"Usuario «{usuario['username']}» {estado}.", "success")
+            _exito(f"Usuario «{usuario['username']}» {estado}.")
     except Exception:
-        flash("No se pudo actualizar el usuario.", "error")
+        _fallo("No se pudo actualizar el usuario.")
     return redirect(url_for("config.index", seccion="usuarios"))
 
 
@@ -173,9 +185,9 @@ def toggle_usuario_admin():
         else:
             config_repository.set_user_admin(usuario["id"], hacer_admin)
             rol = "administrador" if hacer_admin else "usuario"
-            flash(f"«{usuario['username']}» ahora es {rol}.", "success")
+            _exito(f"«{usuario['username']}» ahora es {rol}.")
     except Exception:
-        flash("No se pudo actualizar el rol.", "error")
+        _fallo("No se pudo actualizar el rol.")
     return redirect(url_for("config.index", seccion="usuarios"))
 
 
@@ -195,9 +207,9 @@ def eliminar_usuario():
             flash(error, "error")
         else:
             config_repository.delete_user(usuario["id"])
-            flash(f"Usuario «{usuario['username']}» eliminado.", "success")
+            _exito(f"Usuario «{usuario['username']}» eliminado.")
     except Exception:
-        flash("No se pudo eliminar el usuario.", "error")
+        _fallo("No se pudo eliminar el usuario.")
     return redirect(url_for("config.index", seccion="usuarios"))
 
 
@@ -220,9 +232,9 @@ def cambiar_password_usuario():
             config_repository.reset_password_by_id(usuario["id"], password)
             if usuario["id"] == yo["id"]:
                 renovar_huella()
-            flash(f"Contraseña actualizada para «{usuario['username']}».", "success")
+            _exito(f"Contraseña actualizada para «{usuario['username']}».")
     except Exception:
-        flash("No se pudo actualizar la contraseña.", "error")
+        _fallo("No se pudo actualizar la contraseña.")
     return redirect(url_for("config.index", seccion="usuarios"))
 
 
@@ -244,11 +256,11 @@ def cambiar_password():
             if ok:
                 if username == current_user()["username"]:
                     renovar_huella()
-                flash(f"Contraseña actualizada para «{username}».", "success")
+                _exito(f"Contraseña actualizada para «{username}».")
             else:
                 flash(f"No existe el usuario «{username}».", "error")
         except Exception:
-            flash("No se pudo actualizar la contraseña.", "error")
+            _fallo("No se pudo actualizar la contraseña.")
     return redirect(url_for("config.index", seccion="usuarios"))
 
 
@@ -266,11 +278,11 @@ def crear_jefatura():
         try:
             creado = config_repository.create_jefatura(usuario_id, nombre, area)
             if creado:
-                flash(f"Jefatura «{nombre}» creada.", "success")
+                _exito(f"Jefatura «{nombre}» creada.")
             else:
                 flash(f"El ID de usuario «{usuario_id}» ya existe.", "error")
         except Exception:
-            flash("No se pudo crear la jefatura.", "error")
+            _fallo("No se pudo crear la jefatura.")
     return redirect(url_for("config.index", seccion="jefaturas"))
 
 
@@ -289,11 +301,11 @@ def editar_jefatura():
         try:
             ok = config_repository.update_jefatura(id, usuario_id, nombre, area)
             if ok:
-                flash(f"Jefatura «{nombre}» actualizada.", "success")
+                _exito(f"Jefatura «{nombre}» actualizada.")
             else:
                 flash("No se encontró la jefatura.", "error")
         except Exception:
-            flash("No se pudo actualizar la jefatura.", "error")
+            _fallo("No se pudo actualizar la jefatura.")
     return redirect(url_for("config.index", seccion="jefaturas"))
 
 
@@ -308,11 +320,11 @@ def eliminar_jefatura():
         try:
             ok = config_repository.delete_jefatura(id)
             if ok:
-                flash("Jefatura eliminada.", "success")
+                _exito("Jefatura eliminada.")
             else:
                 flash("No se encontró la jefatura.", "error")
         except Exception:
-            flash("No se pudo eliminar la jefatura.", "error")
+            _fallo("No se pudo eliminar la jefatura.")
     return redirect(url_for("config.index", seccion="jefaturas"))
 
 
@@ -334,11 +346,11 @@ def crear_categoria_margen():
             try:
                 creado = config_repository.create_categoria_margen(categoria, porcentaje)
                 if creado:
-                    flash(f"Categoría «{categoria}» creada.", "success")
+                    _exito(f"Categoría «{categoria}» creada.")
                 else:
                     flash(f"La categoría «{categoria}» ya existe.", "error")
             except Exception:
-                flash("No se pudo crear la categoría.", "error")
+                _fallo("No se pudo crear la categoría.")
     return redirect(url_for("config.index", seccion="categorias"))
 
 
@@ -361,11 +373,11 @@ def editar_categoria_margen():
             try:
                 ok = config_repository.update_categoria_margen(id, categoria, porcentaje)
                 if ok:
-                    flash(f"Categoría «{categoria}» actualizada.", "success")
+                    _exito(f"Categoría «{categoria}» actualizada.")
                 else:
                     flash("No se encontró la categoría.", "error")
             except Exception:
-                flash("No se pudo actualizar la categoría.", "error")
+                _fallo("No se pudo actualizar la categoría.")
     return redirect(url_for("config.index", seccion="categorias"))
 
 
@@ -380,11 +392,11 @@ def eliminar_categoria_margen():
         try:
             ok = config_repository.delete_categoria_margen(id)
             if ok:
-                flash("Categoría eliminada.", "success")
+                _exito("Categoría eliminada.")
             else:
                 flash("No se encontró la categoría.", "error")
         except ValueError as exc:
             flash(str(exc), "error")
         except Exception:
-            flash("No se pudo eliminar la categoría.", "error")
+            _fallo("No se pudo eliminar la categoría.")
     return redirect(url_for("config.index", seccion="categorias"))

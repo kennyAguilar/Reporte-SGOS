@@ -13,6 +13,7 @@ from datetime import datetime
 from flask import Blueprint, render_template, request, url_for
 
 from core.auth import current_user, login_required
+from core.consultas import consulta_segura as _safe
 from core.formato import miles, pesos
 from repositories import coinin_cero_repository, config_repository
 
@@ -32,18 +33,6 @@ _ORDEN_AREAS = ["MDA", "MDJ", "MRK"]
 # "Monto disponible" (Coin In × Primario × % Categoría) solo tiene fuente de
 # Coin In real para estas dos áreas (tablas coinin/mesas).
 _AREAS_CON_COIN_IN = ("MDA", "MDJ")
-
-def _safe(func, *args, **kwargs):
-    """Ejecuta una consulta degradando a None ante cualquier error.
-
-    Si alguno de los tres módulos que se cruzan aún no tiene datos, la vista
-    muestra el estado vacío en lugar de romperse.
-    """
-    try:
-        return func(*args, **kwargs)
-    except Exception:
-        return None
-
 
 def _contexto_filtros():
     """Lee los filtros de la URL y arma el contexto común de las vistas."""
