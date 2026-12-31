@@ -21,6 +21,13 @@ resultado) que repositories/coinin_repository.py, para que modules/coinin.py
 lo use en el sistema "MDJ" sin duplicar las vistas/plantillas de Coin In.
 El parámetro `sistema` se recibe por compatibilidad de firma pero se ignora
 (la tabla `mesas` no distingue sistema).
+
+Sesiones sin tarjeta ("Cliente NN"): en mesas se puede jugar sin tarjeta de
+jugador. Esas sesiones llegan con ID_CLIENTE = 0, sin puntos (0 Coin In) y
+son juego REAL, así que cuentan en "Sesiones jugadas". Pero no son un
+jugador: si se contaran como tal, todas las sesiones anónimas de un día
+serían "1 jugador-día" y "Sesiones x jugador-día" saldría inflado (~24 % en
+2026). Por eso los conteos POR JUGADOR usan solo `_IDENTIFICADO`.
 """
 from core.database import get_connection
 from core.formato import fecha_hora, fecha_larga, mes_anio_es, mes_ingles, miles, pesos
@@ -28,6 +35,12 @@ from core.formato import fecha_hora, fecha_larga, mes_anio_es, mes_ingles, miles
 from psycopg2.extras import execute_values
 
 TABLE = "mesas"
+
+# Sesión de un cliente con tarjeta (ID_CLIENTE real). Se usa con FILTER en
+# los conteos por jugador. Ojo: COUNT(DISTINCT (id_cliente, fecha)) SÍ
+# contaría los pares con id_cliente nulo, por eso FILTER y no NULLIF.
+_IDENTIFICADO = "id_cliente IS NOT NULL AND BTRIM(id_cliente) NOT IN ('', '0')"
+_JUGADORES = f"COUNT(DISTINCT id_cliente) FILTER (WHERE {_IDENTIFICADO})"
 
 # Colores del donut de categorías (consistentes con Coin In).
 _COLORES_NIVEL = [
@@ -180,7 +193,7 @@ def get_resumen(sistema=None, anio=None, mes=None, nombre=None, nivel=None):
 
             max_jornada = r["max_jornada"]
             cur.execute(
-                f"SELECT SUM(coin_in) AS m, COUNT(DISTINCT id_cliente) AS j "
+                f"SELECT SUM(coin_in) AS m, {_JUGADORES} AS j "
                 f"FROM {TABLE} {where} AND fecha_operacion = %s",
                 params + [max_jornada],
             )
@@ -211,6 +224,9 @@ def get_kpis_dashboard(sistema=None, anio=None, mes=None, nombre=None, nivel=Non
     haber varias por jugador-día). Por eso se calcula además
     `jugador_dias` (COUNT DISTINCT id_cliente+fecha) para que "Coin In x
     jugador-día" y "Sesiones x jugador-día" sigan siendo comparables a MDA/MDJ.
+
+    "Sesiones jugadas" incluye las sesiones sin tarjeta; los promedios por
+    jugador usan solo clientes identificados (ver docstring del módulo).
     """
     where, params = _where(anio, mes, nombre, nivel)
     conn = get_connection()
@@ -218,11 +234,13 @@ def get_kpis_dashboard(sistema=None, anio=None, mes=None, nombre=None, nivel=Non
         with conn.cursor() as cur:
             cur.execute(
                 f"""
-                SELECT COUNT(*)                                    AS sesiones,
-                       COUNT(DISTINCT (id_cliente, fecha_operacion)) AS jugador_dias,
-                       COUNT(DISTINCT fecha_operacion)              AS dias,
-                       COUNT(DISTINCT id_cliente)                   AS jugadores,
-                       SUM(coin_in)                                 AS coin_in
+                SELECT COUNT(*)                                          AS sesiones,
+                       COUNT(*) FILTER (WHERE {_IDENTIFICADO})           AS sesiones_id,
+                       COUNT(DISTINCT (id_cliente, fecha_operacion))
+                           FILTER (WHERE {_IDENTIFICADO})                AS jugador_dias,
+                       COUNT(DISTINCT fecha_operacion)                   AS dias,
+                       {_JUGADORES}                                      AS jugadores,
+                       SUM(coin_in)                                      AS coin_in
                 FROM {TABLE}
                 {where}
                 """,
@@ -233,6 +251,7 @@ def get_kpis_dashboard(sistema=None, anio=None, mes=None, nombre=None, nivel=Non
         conn.close()
 
     sesiones = int(base.get("sesiones") or 0)
+    sesiones_id = int(base.get("sesiones_id") or 0)
     jugador_dias = int(base.get("jugador_dias") or 0)
     dias = int(base.get("dias") or 0)
     if not sesiones or not dias:
@@ -240,8 +259,11 @@ def get_kpis_dashboard(sistema=None, anio=None, mes=None, nombre=None, nivel=Non
 
     coin_in = int(base.get("coin_in") or 0)
     jugadores = int(base.get("jugadores") or 0)
+    sin_tarjeta = sesiones - sesiones_id
 
     return {
+        "sesiones_sin_tarjeta": miles(sin_tarjeta) if sin_tarjeta else None,
+        "pct_sin_tarjeta": f"{round(sin_tarjeta * 100 / sesiones)}%" if sin_tarjeta else None,
         "coin_in": pesos(coin_in),
         "coin_in_dia": pesos(round(coin_in / dias)),
         "ticket": pesos(round(coin_in / jugador_dias)) if jugador_dias else pesos(0),
@@ -250,7 +272,7 @@ def get_kpis_dashboard(sistema=None, anio=None, mes=None, nombre=None, nivel=Non
         "jugadores_dia": miles(round(jugador_dias / dias)) if dias else miles(0),
         "juegos": miles(sesiones),
         "juegos_jugador": (
-            miles(round(sesiones / jugador_dias)) if jugador_dias else miles(0)
+            miles(round(sesiones_id / jugador_dias)) if jugador_dias else miles(0)
         ),
         "prom_jugado": pesos(0),
         "pct_promo": "0%",
@@ -295,7 +317,7 @@ def get_jugadores_por_mes(sistema=None, anio=None, mes=None, nombre=None, nivel=
             cur.execute(
                 f"""
                 SELECT DATE_TRUNC('month', fecha_operacion) AS mes,
-                       COUNT(DISTINCT id_cliente)           AS jugadores
+                       {_JUGADORES}                         AS jugadores
                 FROM {TABLE}
                 {where}
                 GROUP BY 1
@@ -325,7 +347,7 @@ def get_niveles(sistema=None, anio=None, mes=None, nombre=None, nivel=None):
                 f"""
                 SELECT COALESCE(NULLIF(categoria, ''), 'Sin categoría') AS nivel,
                        SUM(coin_in)              AS coin_in,
-                       COUNT(DISTINCT id_cliente) AS jugadores
+                       {_JUGADORES}               AS jugadores
                 FROM {TABLE}
                 {where}
                 GROUP BY 1
@@ -368,7 +390,7 @@ def get_top_jugadores(sistema=None, anio=None, mes=None, nombre=None, nivel=None
                        SUM(coin_in)                          AS coin_in,
                        COUNT(*)                              AS juegos
                 FROM {TABLE}
-                {where}
+                {where} AND {_IDENTIFICADO}
                 GROUP BY id_cliente
                 ORDER BY SUM(coin_in) DESC NULLS LAST
                 LIMIT %s
@@ -404,7 +426,7 @@ def get_resumen_mensual(sistema=None, anio=None, mes=None, nombre=None, nivel=No
                 f"""
                 SELECT DATE_TRUNC('month', fecha_operacion) AS mes,
                        COUNT(DISTINCT fecha_operacion)      AS dias,
-                       COUNT(DISTINCT id_cliente)           AS jugadores,
+                       {_JUGADORES}                         AS jugadores,
                        SUM(coin_in)                         AS coin_in,
                        COUNT(*)                             AS juegos
                 FROM {TABLE}
@@ -448,7 +470,7 @@ def get_detalle_niveles(sistema=None, anio=None, mes=None, nombre=None, nivel=No
             cur.execute(
                 f"""
                 SELECT COALESCE(NULLIF(categoria, ''), 'Sin categoría') AS nivel,
-                       COUNT(DISTINCT id_cliente) AS jugadores,
+                       {_JUGADORES}               AS jugadores,
                        SUM(coin_in)               AS coin_in,
                        COUNT(*)                   AS juegos
                 FROM {TABLE}

@@ -391,6 +391,23 @@ Mientras no estén confirmadas, la IA debe:
 - documentar columnas detectadas;
 - pedir confirmación antes de guardar estructura definitiva.
 
+### 12.3.1 Mesas (Coin In MDJ): sesiones sin tarjeta
+
+Regla confirmada con el usuario (31-12-2026). En mesas se puede jugar **sin
+tarjeta de jugador**. Esas sesiones llegan con `ID_CLIENTE = 0` ("Cliente NN",
+"Sin Categoria") y sin puntos, así que no aportan Coin In. Son juego real
+(~20 % de las sesiones de 2026).
+
+- **Sí cuentan** en "Sesiones jugadas" (total de sesiones).
+- **No cuentan como jugador**: se excluyen de jugadores únicos, jugador-día,
+  "Jugadores x jornada", "Sesiones x jugador-día", "Coin In x jugador-día" y
+  del Top de jugadores. Contarlas como un jugador inflaba "Sesiones x
+  jugador-día" en ~24 %.
+- El dashboard muestra cuántas sesiones fueron sin tarjeta y qué porcentaje
+  representan.
+- Aplica **solo** a Mesas (`repositories/mesas_repository.py`, `_IDENTIFICADO`);
+  Coin In MDA no cambia.
+
 ### 12.4 CoinIn Cero
 
 Una vista **CoinIn Cero** debería mostrar registros donde el valor de Coin In sea cero o cumpla la condición definida por operación.

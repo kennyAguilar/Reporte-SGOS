@@ -49,6 +49,9 @@
           <div class="kpi-value">{{ kpis.juegos }}</div>
           <div class="kpi-extra">
             <span><em>Promedio x jugador-día</em> {{ kpis.juegos_jugador }}</span>
+            {% if sistema == 'MDJ' and kpis.sesiones_sin_tarjeta %}
+            <span><em>Sin tarjeta (Cliente NN)</em> {{ kpis.sesiones_sin_tarjeta }} · {{ kpis.pct_sin_tarjeta }}</span>
+            {% endif %}
           </div>
         </div>
         {% if sistema != 'MDJ' %}
@@ -80,13 +83,15 @@
         </div>
         <div>
           <strong>Jugadores únicos</strong>
-          <p>Cuenta <em>ID_CLIENTE</em> distintos. "Jugadores x jornada" divide los
-             jugador-día del periodo entre las jornadas.</p>
+          <p>Cuenta <em>ID_CLIENTE</em> distintos, sin contar las sesiones sin tarjeta
+             (ID_CLIENTE 0, "Cliente NN"), que no identifican a un jugador. "Jugadores x
+             jornada" divide los jugador-día del periodo entre las jornadas.</p>
         </div>
         <div>
           <strong>Sesiones jugadas</strong>
-          <p>Cuenta las sesiones (filas) del periodo. El promedio divide esas sesiones entre
-             los jugador-día distintos.</p>
+          <p>Cuenta todas las sesiones (filas) del periodo, incluidas las de clientes que
+             juegan sin tarjeta (no suman puntos, así que no aportan Coin In). El promedio
+             divide solo las sesiones con tarjeta entre los jugador-día distintos.</p>
         </div>
         {% else %}
         <div>

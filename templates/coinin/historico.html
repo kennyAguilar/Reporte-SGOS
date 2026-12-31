@@ -29,7 +29,8 @@
     <section class="chart-card">
       <h3>Resumen mensual</h3>
       <p class="info-note">ℹ️ Cada fila agrupa las jornadas del mes. "Coin In x jugador"
-        divide el Coin In del mes entre los jugadores únicos de ese mes.</p>
+        divide el Coin In del mes entre los jugadores únicos de ese mes.{% if sistema == 'MDJ' %}
+        Los jugadores no incluyen las sesiones sin tarjeta (Cliente NN); las sesiones sí.{% endif %}</p>
       {% if mensual %}
         <div class="heatmap-scroll">
           <table class="record-table sortable-table">
