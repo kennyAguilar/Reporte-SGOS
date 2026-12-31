@@ -5,6 +5,7 @@ from flask import Flask, render_template
 
 from config import Config
 from core.csrf import init_csrf
+from core.database import init_database
 from core.logs import configurar_logging
 from core.seguridad import init_seguridad
 from modules.analisis import analisis_bp
@@ -29,6 +30,7 @@ def create_app():
     app.config.from_object(Config)
     init_csrf(app)
     init_seguridad(app)
+    init_database(app)
 
     @app.url_defaults
     def _versionar_estaticos(endpoint, values):

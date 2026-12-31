@@ -39,8 +39,10 @@ CREATE TABLE IF NOT EXISTS users (
     last_login_at   timestamp,
     activo          boolean      NOT NULL DEFAULT true
 );
--- Existe en producción, aunque es redundante con el UNIQUE de username.
-CREATE INDEX IF NOT EXISTS idx_users_username ON users (username);
+-- El UNIQUE de username ya crea el índice users_username_key. Producción tenía
+-- además idx_users_username, idéntico (doble mantenimiento en cada escritura,
+-- sin ningún beneficio). Para quitarlo (no afecta datos):
+--   DROP INDEX IF EXISTS idx_users_username;
 
 -- Una fila por cada carga de Excel (modules/upload.py, _registrar_carga).
 CREATE TABLE IF NOT EXISTS upload_log (

@@ -26,6 +26,7 @@ Llave del cruce jugador: `comps.cliente_id` == `coinin.player_id` ==
 """
 from core.database import get_connection
 from core.formato import fecha_hora, fecha_larga, mes_anio_es, mes_ingles, miles, pesos
+from repositories.filtros_sql import agregar_periodo
 from repositories import config_repository
 
 # Áreas soportadas y su etiqueta para la interfaz.
@@ -126,16 +127,8 @@ def _cte(area, anio=None, mes=None, nombre=None):
     f_comps = [f_area, _ID_VALIDO]
     f_juego, p_juego = [], []
 
-    if anio:
-        f_comps.append("EXTRACT(YEAR FROM c.fecha_jornada) = %s")
-        p_comps.append(int(anio))
-        f_juego.append("EXTRACT(YEAR FROM jornada) = %s")
-        p_juego.append(int(anio))
-    if mes:
-        f_comps.append("EXTRACT(MONTH FROM c.fecha_jornada) = %s")
-        p_comps.append(int(mes))
-        f_juego.append("EXTRACT(MONTH FROM jornada) = %s")
-        p_juego.append(int(mes))
+    agregar_periodo(f_comps, p_comps, "c.fecha_jornada", anio, mes)
+    agregar_periodo(f_juego, p_juego, "jornada", anio, mes)
     if nombre:
         f_comps.append("(c.nombre_cliente ILIKE %s OR c.cliente_id ILIKE %s)")
         p_comps.append(f"%{nombre}%")
@@ -197,12 +190,7 @@ def get_ids_invalidos(area, anio=None, mes=None, nombre=None):
     """
     f_area, params = _filtro_area(area)
     filtros = [f_area, f"NOT ({_ID_VALIDO})"]
-    if anio:
-        filtros.append("EXTRACT(YEAR FROM c.fecha_jornada) = %s")
-        params.append(int(anio))
-    if mes:
-        filtros.append("EXTRACT(MONTH FROM c.fecha_jornada) = %s")
-        params.append(int(mes))
+    agregar_periodo(filtros, params, "c.fecha_jornada", anio, mes)
     if nombre:
         filtros.append("(c.nombre_cliente ILIKE %s OR c.cliente_id ILIKE %s)")
         params.append(f"%{nombre}%")
@@ -440,12 +428,8 @@ def get_top_clientes(area, anio=None, mes=None, nombre=None, limit=None):
 
     # En `premios` la tarjeta viene envuelta en 'x' (x3017...x).
     f_premios = ["tipo_de_pago IN ('Jackpot HP', 'Progressive Jackpot HP')"]
-    if anio:
-        f_premios.append("EXTRACT(YEAR FROM jornada) = %s")
-        params = params + [int(anio)]
-    if mes:
-        f_premios.append("EXTRACT(MONTH FROM jornada) = %s")
-        params = params + [int(mes)]
+    params = list(params)  # sin modificar la lista que devolvió _cte
+    agregar_periodo(f_premios, params, "jornada", anio, mes)
     where_premios = "WHERE " + " AND ".join(f_premios)
 
     limite = "LIMIT %s" if limit else ""
@@ -554,12 +538,7 @@ def _productos_area(area, anio, mes, nombre, limit=None):
     """Consulta cruda de productos entregados en el área (uso interno)."""
     f_area, params = _filtro_area(area)
     filtros = [f_area, _ID_VALIDO]
-    if anio:
-        filtros.append("EXTRACT(YEAR FROM c.fecha_jornada) = %s")
-        params.append(int(anio))
-    if mes:
-        filtros.append("EXTRACT(MONTH FROM c.fecha_jornada) = %s")
-        params.append(int(mes))
+    agregar_periodo(filtros, params, "c.fecha_jornada", anio, mes)
     if nombre:
         filtros.append("(c.nombre_cliente ILIKE %s OR c.cliente_id ILIKE %s)")
         params.append(f"%{nombre}%")
@@ -597,12 +576,7 @@ def get_categorias(area, anio=None, mes=None, nombre=None):
     """Distribución del gasto en cortesías por categoría de producto (donut)."""
     f_area, params = _filtro_area(area)
     filtros = [f_area, _ID_VALIDO]
-    if anio:
-        filtros.append("EXTRACT(YEAR FROM c.fecha_jornada) = %s")
-        params.append(int(anio))
-    if mes:
-        filtros.append("EXTRACT(MONTH FROM c.fecha_jornada) = %s")
-        params.append(int(mes))
+    agregar_periodo(filtros, params, "c.fecha_jornada", anio, mes)
     if nombre:
         filtros.append("(c.nombre_cliente ILIKE %s OR c.cliente_id ILIKE %s)")
         params.append(f"%{nombre}%")
@@ -655,12 +629,7 @@ def get_preferencias(area, anio=None, mes=None, nombre=None, limit=60):
     """
     f_area, params = _filtro_area(area)
     filtros = [f_area, _ID_VALIDO]
-    if anio:
-        filtros.append("EXTRACT(YEAR FROM c.fecha_jornada) = %s")
-        params.append(int(anio))
-    if mes:
-        filtros.append("EXTRACT(MONTH FROM c.fecha_jornada) = %s")
-        params.append(int(mes))
+    agregar_periodo(filtros, params, "c.fecha_jornada", anio, mes)
     if nombre:
         filtros.append("(c.nombre_cliente ILIKE %s OR c.cliente_id ILIKE %s)")
         params.append(f"%{nombre}%")

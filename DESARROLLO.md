@@ -177,8 +177,8 @@ ON CONFLICT (id_unico) DO NOTHING
 registros repetidos simplemente se saltan.
 
 Además, para que sea **rápido**, no insertamos fila por fila (eso eran miles de
-viajes a la base de datos). Usamos `execute_values`, que manda **todo en un solo
-viaje**. Resultado: ~4 segundos para 2676 filas.
+viajes a la base de datos). Usamos `execute_values`, que manda las filas en lotes
+de 1000 por viaje (`LOTE_INSERCION`, ver §17.3). Resultado: ~4 segundos para 2676 filas.
 
 ### 4.6 ¿Qué pasa si subo el mismo mes otra vez?
 
@@ -793,7 +793,81 @@ normales y con valores raros: todas responden 200/302.
 
 ---
 
-## 17. Pendiente
+## 17. Rendimiento ✅
+
+Revisión del 31-12-2026, sección 4. Todo se midió contra la base real en modo
+solo lectura, desde Chile hacia Neon (sa-east-1, con pooler). Seenode tendrá
+otra latencia, pero las proporciones son las mismas.
+
+### 17.1 Una conexión por petición y pool ([core/database.py](core/database.py))
+
+Abrir una conexión costaba ~850 ms y una consulta ~100 ms. Cada función de
+repositorio abría la suya: un dashboard abría 7 (más la del control de
+sesión). Ahora todas las funciones de una petición comparten una conexión, y
+al terminar la petición vuelve a un pool pequeño del proceso (`DB_POOL_MAX`,
+por defecto 4). Si estuvo inactiva más de 30 s se comprueba con `SELECT 1`
+antes de usarla (Neon corta las conexiones ociosas); se renueva a los 30 min.
+
+Los repositorios no cambiaron: su `conn.close()` ahora hace rollback de lo
+no confirmado (igual que cerrar) y deja la conexión libre. Una llamada
+anidada (una función que pide conexión mientras otra la está usando) recibe
+una conexión propia, como antes.
+
+Medición de las 22 páginas × 5 combinaciones de filtros (110 cargas):
+
+| | Antes | Después |
+|---|---|---|
+| Conexiones abiertas | 497 | 1 |
+| Tiempo medio por página | 4,3 s | 1,8 s |
+| Dashboard Getnet | 6,9 s | 3,2 s |
+
+El HTML de las 110 páginas salió **idéntico** antes y después.
+
+### 17.2 Filtros de fecha con rangos
+
+`EXTRACT(YEAR FROM jornada) = 2025` obliga a calcular la función en cada fila;
+`jornada >= '2025-01-01' AND jornada < '2026-01-01'` usa el índice de la
+fecha. `agregar_periodo()` ([repositories/filtros_sql.py](repositories/filtros_sql.py))
+reemplaza los 20 filtros de año/mes. Medido por consulta en el servidor:
+Coin In 23 ms → 0,2 ms, Getnet 3 ms → 0,03 ms. Todas las columnas de fecha son
+`date`, así que la equivalencia es exacta. Con "mes" sin "año" (ese mes de
+todos los años) no hay rango posible y se mantiene `EXTRACT(MONTH)`. Los
+`EXTRACT` que agrupan por año o mes en el `SELECT` no cambian.
+
+### 17.3 Lotes de inserción y duplicados en Comps
+
+`execute_values` manda por defecto 100 filas por viaje: un Excel de Coin In
+de 15.000 filas eran 150 viajes (~15 s). Ahora son lotes de 1000
+(`LOTE_INSERCION`).
+
+Al revisarlo apareció un error en Comps: el código armaba `unicas` (una fila
+por `id_unico`, porque `ON CONFLICT DO UPDATE` no admite tocar la misma fila
+dos veces en un INSERT) pero insertaba `filas`. Si el Excel traía un
+`id_unico` repetido dentro del mismo lote, **la carga completa fallaba**.
+Ahora se inserta una fila por `id_unico` (la última), como decía el
+comentario.
+
+### 17.4 Configuración y esquema
+
+- `/configuracion` ejecutaba `ensure_schema()` en cada visita: un
+  `ALTER TABLE users` (bloqueo exclusivo breve sobre `users`) y el `INSERT` de
+  las categorías por defecto. Ya se ejecuta al arrancar la app; se quitó de
+  la página.
+- `users` tenía dos índices idénticos sobre `username` (`users_username_key`
+  del UNIQUE e `idx_users_username`). Se quitó de
+  [db/schema.sql](db/schema.sql); en producción se elimina con
+  `DROP INDEX IF EXISTS idx_users_username;`.
+
+### 17.5 Cómo probarlo
+
+[tests/test_database.py](tests/test_database.py): una conexión por petición
+y reutilizada, llamadas anidadas, conexión cortada por Neon, verificación
+tras inactividad, `agregar_periodo` (incluido diciembre) y la deduplicación
+de Comps con lotes de 1000.
+
+---
+
+## 18. Pendiente
 
 - [ ] Módulo **COMPS** (mismo patrón que Getnet / Premios).
 - [ ] Módulo **CoinIn**.

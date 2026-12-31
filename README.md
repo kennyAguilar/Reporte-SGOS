@@ -26,7 +26,7 @@ Aplicación web interna para procesar, analizar y visualizar reportes de operaci
 │   ├── logs.py                 # Configuración del logging (stderr, LOG_LEVEL)
 │   ├── consultas.py            # consulta_segura(): la consulta falla -> sección vacía + log
 │   ├── filtros.py              # MESES y leer_filtros(): filtros de la URL validados
-│   ├── database.py             # get_connection() → Neon PostgreSQL
+│   ├── database.py             # get_connection(): una conexión por petición + pool (Neon)
 │   ├── formato.py              # Helpers de formato (pesos, fechas)
 │   └── sgos_parse.py           # Limpieza y normalización de Excel
 ├── modules/

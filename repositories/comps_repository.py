@@ -9,8 +9,9 @@ Columnas reales de la tabla `comps`:
 Solo se guardan las filas cuyo Estado es "QUEMADO" (el filtro se aplica
 durante la carga, no en la base). El valor del módulo es la suma de micros.
 """
-from core.database import get_connection
+from core.database import LOTE_INSERCION, get_connection
 from core.formato import fecha_hora, fecha_larga, mes_anio_es, mes_ingles, miles, pesos
+from repositories.filtros_sql import agregar_periodo
 
 from psycopg2.extras import execute_values
 
@@ -108,7 +109,7 @@ def insertar_filas(filas):
             f["usuario_id"],
             f["nombre"],
         )
-        for f in filas
+        for f in unicas.values()
     ]
 
     conn = get_connection()
@@ -137,6 +138,7 @@ def insertar_filas(filas):
                 """,
                 valores,
                 fetch=True,
+                page_size=LOTE_INSERCION,
             )
             inserted = sum(1 for r in resultado if r["nueva"])
         conn.commit()
@@ -150,12 +152,7 @@ def insertar_filas(filas):
 def get_resumen(anio=None, mes=None, nombre=None):
     """KPIs del módulo COMPS o None si no hay datos en el filtro."""
     filtros, params = [], []
-    if anio:
-        filtros.append("EXTRACT(YEAR FROM fecha_jornada) = %s")
-        params.append(int(anio))
-    if mes:
-        filtros.append("EXTRACT(MONTH FROM fecha_jornada) = %s")
-        params.append(int(mes))
+    agregar_periodo(filtros, params, "fecha_jornada", anio, mes)
     if nombre:
         filtros.append("(nombre_cliente ILIKE %s OR nombre ILIKE %s)")
         params.append(f"%{nombre}%")
@@ -210,12 +207,7 @@ def _where(anio=None, mes=None, nombre=None):
     el de nombre busca en `nombre_cliente` o `nombre`. Sin filtros, where_sql es "".
     """
     filtros, params = [], []
-    if anio:
-        filtros.append("EXTRACT(YEAR FROM fecha_jornada) = %s")
-        params.append(int(anio))
-    if mes:
-        filtros.append("EXTRACT(MONTH FROM fecha_jornada) = %s")
-        params.append(int(mes))
+    agregar_periodo(filtros, params, "fecha_jornada", anio, mes)
     if nombre:
         filtros.append("(nombre_cliente ILIKE %s OR nombre ILIKE %s)")
         params.append(f"%{nombre}%")
@@ -553,12 +545,7 @@ def get_resumen_jugadores(anio=None, mes=None, nombre=None):
     # Filtros con columnas calificadas (hay JOIN con jefaturas que también
     # tiene una columna `nombre`, por eso no se reutiliza _where()).
     filtros, params = [], []
-    if anio:
-        filtros.append("EXTRACT(YEAR FROM c.fecha_jornada) = %s")
-        params.append(int(anio))
-    if mes:
-        filtros.append("EXTRACT(MONTH FROM c.fecha_jornada) = %s")
-        params.append(int(mes))
+    agregar_periodo(filtros, params, "c.fecha_jornada", anio, mes)
     if nombre:
         filtros.append("(c.nombre_cliente ILIKE %s OR c.nombre ILIKE %s)")
         params.append(f"%{nombre}%")

@@ -28,7 +28,7 @@ from datetime import date, timedelta
 
 from core.database import get_connection
 from core.formato import fecha_corta, fecha_hora, mes_anio_es, miles, pesos, variacion
-from repositories.filtros_sql import FILTRO_ACTIVOS
+from repositories.filtros_sql import FILTRO_ACTIVOS, agregar_periodo
 
 UMBRAL_DIAS = 7
 
@@ -132,9 +132,7 @@ def _tabla_existe(cur, tabla):
 def _where_modulo(m, anio=None, nombre=None):
     """WHERE del módulo con año y nombre (el mes se resuelve sobre la serie)."""
     filtros, params = [], []
-    if anio:
-        filtros.append(f"EXTRACT(YEAR FROM {m['fecha']}) = %s")
-        params.append(int(anio))
+    agregar_periodo(filtros, params, m["fecha"], anio)
     if nombre:
         filtros.append(m["nombre_sql"])
         params.extend([f"%{nombre}%"] * m.get("nombre_params", 1))

@@ -21,7 +21,7 @@ Cubre cuatro áreas:
 """
 from werkzeug.security import generate_password_hash
 
-from core.database import get_connection
+from core.database import LOTE_INSERCION, get_connection
 from core.formato import fecha_corta
 from psycopg2.extras import execute_values
 
@@ -406,6 +406,7 @@ def upsert_jefaturas_desde_comps(pares):
                 """,
                 valores,
                 fetch=True,
+                page_size=LOTE_INSERCION,
             )
             inserted = len(insertadas)
         conn.commit()

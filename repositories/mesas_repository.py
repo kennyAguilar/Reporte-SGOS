@@ -29,8 +29,9 @@ jugador: si se contaran como tal, todas las sesiones anónimas de un día
 serían "1 jugador-día" y "Sesiones x jugador-día" saldría inflado (~24 % en
 2026). Por eso los conteos POR JUGADOR usan solo `_IDENTIFICADO`.
 """
-from core.database import get_connection
+from core.database import LOTE_INSERCION, get_connection
 from core.formato import fecha_hora, fecha_larga, mes_anio_es, mes_ingles, miles, pesos
+from repositories.filtros_sql import agregar_periodo
 
 from psycopg2.extras import execute_values
 
@@ -124,6 +125,7 @@ def insertar_filas(filas):
                 """,
                 valores,
                 fetch=True,
+                page_size=LOTE_INSERCION,
             )
             inserted = len(insertadas)
         conn.commit()
@@ -136,12 +138,7 @@ def insertar_filas(filas):
 def _where(anio=None, mes=None, nombre=None, nivel=None):
     """Arma la cláusula WHERE común (equivalente a coinin_repository._where)."""
     filtros, params = ["1 = 1"], []
-    if anio:
-        filtros.append("EXTRACT(YEAR FROM fecha_operacion) = %s")
-        params.append(int(anio))
-    if mes:
-        filtros.append("EXTRACT(MONTH FROM fecha_operacion) = %s")
-        params.append(int(mes))
+    agregar_periodo(filtros, params, "fecha_operacion", anio, mes)
     if nombre:
         filtros.append("(nombre ILIKE %s OR id_cliente ILIKE %s)")
         params.append(f"%{nombre}%")

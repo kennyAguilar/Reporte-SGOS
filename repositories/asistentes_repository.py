@@ -15,7 +15,7 @@ Reglas:
 """
 from core.database import get_connection
 from core.formato import fecha_corta, mes_anio_es, miles, porcentaje, variacion
-from repositories.filtros_sql import FILTRO_ACTIVOS, FILTRO_CON_ASISTENTE
+from repositories.filtros_sql import FILTRO_ACTIVOS, FILTRO_CON_ASISTENTE, agregar_periodo
 
 # (clave, tabla). La clave se usa como etiqueta de origen en la unión.
 _FUENTES = (("getnet", "getnet"), ("premios", "premios"))
@@ -37,12 +37,7 @@ def _tablas_existentes(cur):
 def _where(anio=None, mes=None, nombre=None):
     """WHERE común a ambas tablas (comparten `slot_attendant` y `jornada`)."""
     filtros, params = [], []
-    if anio:
-        filtros.append("EXTRACT(YEAR FROM jornada) = %s")
-        params.append(int(anio))
-    if mes:
-        filtros.append("EXTRACT(MONTH FROM jornada) = %s")
-        params.append(int(mes))
+    agregar_periodo(filtros, params, "jornada", anio, mes)
     if nombre:
         filtros.append("slot_attendant ILIKE %s")
         params.append(f"%{nombre}%")

@@ -21,6 +21,7 @@ La unidad de medida del módulo es el **caso** = un jugador en una jornada.
 """
 from core.database import get_connection
 from core.formato import fecha_corta, fecha_larga, mes_anio_es, mes_ingles, miles, pesos
+from repositories.filtros_sql import agregar_periodo
 
 # Colores del donut de áreas (consistentes con DESIGN.md).
 _COLORES_AREA = [
@@ -57,16 +58,8 @@ def _cte(anio=None, mes=None, nombre=None, area=None):
     f_comps, p_comps = [], []
     f_fecha, p_fecha = [], []
 
-    if anio:
-        f_comps.append("EXTRACT(YEAR FROM c.fecha_jornada) = %s")
-        p_comps.append(int(anio))
-        f_fecha.append("EXTRACT(YEAR FROM jornada) = %s")
-        p_fecha.append(int(anio))
-    if mes:
-        f_comps.append("EXTRACT(MONTH FROM c.fecha_jornada) = %s")
-        p_comps.append(int(mes))
-        f_fecha.append("EXTRACT(MONTH FROM jornada) = %s")
-        p_fecha.append(int(mes))
+    agregar_periodo(f_comps, p_comps, "c.fecha_jornada", anio, mes)
+    agregar_periodo(f_fecha, p_fecha, "jornada", anio, mes)
     if nombre:
         f_comps.append("(c.nombre_cliente ILIKE %s OR c.nombre ILIKE %s)")
         p_comps.append(f"%{nombre}%")
@@ -149,12 +142,7 @@ def get_sin_cruce(anio=None, mes=None, nombre=None, area=None):
     Devuelve None si está todo sano, o un dict con el detalle del problema.
     """
     filtros, params = [f"NOT ({_ID_VALIDO})"], []
-    if anio:
-        filtros.append("EXTRACT(YEAR FROM c.fecha_jornada) = %s")
-        params.append(int(anio))
-    if mes:
-        filtros.append("EXTRACT(MONTH FROM c.fecha_jornada) = %s")
-        params.append(int(mes))
+    agregar_periodo(filtros, params, "c.fecha_jornada", anio, mes)
     if nombre:
         filtros.append("(c.nombre_cliente ILIKE %s OR c.nombre ILIKE %s)")
         params.append(f"%{nombre}%")
@@ -613,12 +601,10 @@ def get_coin_in_periodo(area, anio, mes, cliente_ids):
         campo_fecha = "fecha_operacion"
 
     params = [list(cliente_ids)]
-    if anio:
-        tabla_sql += f" AND EXTRACT(YEAR FROM {campo_fecha}) = %s"
-        params.append(int(anio))
-    if mes:
-        tabla_sql += f" AND EXTRACT(MONTH FROM {campo_fecha}) = %s"
-        params.append(int(mes))
+    periodo = []
+    agregar_periodo(periodo, params, campo_fecha, anio, mes)
+    for condicion in periodo:
+        tabla_sql += f" AND {condicion}"
     tabla_sql += " GROUP BY 1"
 
     conn = get_connection()

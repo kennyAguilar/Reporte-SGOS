@@ -57,7 +57,9 @@ def _fallo(mensaje):
 @admin_required
 def index():
     """Página de configuración con sus secciones."""
-    _safe(config_repository.ensure_schema)
+    # El esquema (config_repository.ensure_schema) se asegura al arrancar la
+    # app (app.py). Antes se repetía en cada visita: DDL con bloqueo exclusivo
+    # sobre `users` (ALTER TABLE) y un INSERT de las categorías por defecto.
     seccion = request.args.get("seccion") or "slots"
     if seccion == "password":
         seccion = "usuarios"

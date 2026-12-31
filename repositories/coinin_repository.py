@@ -13,8 +13,9 @@ Columnas de la tabla `coinin`:
 
 El Excel ya viene agregado: una fila por jugador y por Gaming Date.
 """
-from core.database import get_connection
+from core.database import LOTE_INSERCION, get_connection
 from core.formato import fecha_hora, fecha_larga, mes_anio_es, mes_ingles, miles, pesos
+from repositories.filtros_sql import agregar_periodo
 
 from psycopg2.extras import execute_values
 
@@ -96,6 +97,7 @@ def insertar_filas(filas):
                 """,
                 valores,
                 fetch=True,
+                page_size=LOTE_INSERCION,
             )
             inserted = len(insertadas)
         conn.commit()
@@ -108,12 +110,7 @@ def insertar_filas(filas):
 def _where(sistema, anio=None, mes=None, nombre=None, nivel=None):
     """Arma la cláusula WHERE común. El sistema (MDA/MDJ) siempre filtra."""
     filtros, params = ["sistema = %s"], [sistema]
-    if anio:
-        filtros.append("EXTRACT(YEAR FROM jornada) = %s")
-        params.append(int(anio))
-    if mes:
-        filtros.append("EXTRACT(MONTH FROM jornada) = %s")
-        params.append(int(mes))
+    agregar_periodo(filtros, params, "jornada", anio, mes)
     if nombre:
         filtros.append("(full_name ILIKE %s OR player_id ILIKE %s)")
         params.append(f"%{nombre}%")

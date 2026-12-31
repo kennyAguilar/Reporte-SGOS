@@ -289,21 +289,37 @@ Reglas:
 - cerrar conexiones correctamente;
 - manejar errores de conexión con mensajes claros.
 
-Ejemplo conceptual:
+Abrir una conexión a Neon cuesta ~850 ms (TLS + autenticación) y una
+consulta ~100 ms, así que **no se abre una conexión por consulta**:
+
+- dentro de una petición, `get_connection()` entrega siempre la misma
+  conexión; el `conn.close()` de cada función hace rollback de lo no
+  confirmado y la deja libre para la siguiente;
+- al terminar la petición (`teardown_appcontext`) la conexión vuelve a un pool
+  pequeño del proceso (`DB_POOL_MAX`), que la verifica con `SELECT 1` si
+  estuvo inactiva más de 30 s y la renueva a los 30 min;
+- fuera de una petición (arranque, scripts) se abre una conexión normal.
+
+Los repositorios usan siempre el mismo patrón:
 
 ```python
-import os
-import psycopg2
-from psycopg2.extras import RealDictCursor
-
-
-def get_connection():
-    database_url = os.getenv("DATABASE_URL")
-    if not database_url:
-        raise RuntimeError("DATABASE_URL no está configurada")
-
-    return psycopg2.connect(database_url, cursor_factory=RealDictCursor)
+conn = get_connection()
+try:
+    with conn.cursor() as cur:
+        cur.execute(...)
+    conn.commit()          # solo si escribe
+finally:
+    conn.close()
 ```
+
+Otras reglas de rendimiento:
+
+- filtrar por fecha con rangos (`agregar_periodo` en
+  `repositories/filtros_sql.py`), no con `EXTRACT(YEAR FROM col) = ...`, para
+  que PostgreSQL use el índice;
+- inserciones masivas con `execute_values(..., page_size=LOTE_INSERCION)`;
+- el DDL (`ensure_*_schema`) se ejecuta al arrancar o al cargar un Excel,
+  nunca al mostrar una página.
 
 ---
 
@@ -327,6 +343,7 @@ CSP_MODO=enforce                # enforce | report | off
 # Operación (opcional)
 LOG_LEVEL=INFO                  # INFO | WARNING | ERROR (core/logs.py)
 HOST=0.0.0.0                    # solo `python app.py`; 127.0.0.1 activa el depurador
+DB_POOL_MAX=4                   # conexiones inactivas por proceso (core/database.py)
 ```
 
 Los Excel se procesan en memoria: no hay carpeta de cargas (`UPLOAD_FOLDER`

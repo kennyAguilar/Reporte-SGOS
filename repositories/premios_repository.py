@@ -13,7 +13,7 @@ que lo requieren (montos por mes y montos por hora), no globalmente.
 """
 from datetime import timedelta
 
-from core.database import get_connection
+from core.database import LOTE_INSERCION, get_connection
 from core.formato import (
     fecha_corta,
     fecha_hora,
@@ -25,7 +25,7 @@ from core.formato import (
     porcentaje,
     variacion,
 )
-from repositories.filtros_sql import FILTRO_ACTIVOS, FILTRO_CON_ASISTENTE
+from repositories.filtros_sql import FILTRO_ACTIVOS, FILTRO_CON_ASISTENTE, agregar_periodo
 
 from psycopg2.extras import execute_values
 
@@ -135,6 +135,7 @@ def insertar_filas(filas):
                 """,
                 valores,
                 fetch=True,
+                page_size=LOTE_INSERCION,
             )
             inserted = len(insertadas)
         conn.commit()
@@ -208,12 +209,7 @@ def _where(anio=None, mes=None, nombre=None, solo_con_asistente=False):
     rankings por persona). Devuelve (where_sql, params).
     """
     filtros, params = [], []
-    if anio:
-        filtros.append("EXTRACT(YEAR FROM jornada) = %s")
-        params.append(int(anio))
-    if mes:
-        filtros.append("EXTRACT(MONTH FROM jornada) = %s")
-        params.append(int(mes))
+    agregar_periodo(filtros, params, "jornada", anio, mes)
     if nombre:
         filtros.append("(slot_attendant ILIKE %s OR cliente ILIKE %s)")
         params.append(f"%{nombre}%")
