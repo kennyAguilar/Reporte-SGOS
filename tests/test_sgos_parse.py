@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from core import sgos_parse as sp
-from repositories import getnet_repository, premios_repository
+from repositories.filtros_sql import horas_jornada
 
 # ID real de 21 dígitos (de la base) y lo que queda de él si en el Excel se
 # convierte la columna a número: Excel guarda 15 dígitos e inventa el resto.
@@ -196,12 +196,12 @@ class Fechas(unittest.TestCase):
         with self.assertRaises(ValueError):
             sp.calcular_jornada_premios(date(2026, 1, 1))
 
-    def test_tablas_por_hora_incluyen_las_24_horas_en_orden(self):
-        for repo in (getnet_repository, premios_repository):
-            with self.subTest(repo=repo.__name__):
-                self.assertEqual(repo.HORAS_JORNADA[0], 9)
-                self.assertEqual(repo.HORAS_JORNADA[-1], 8)
-                self.assertEqual(sorted(repo.HORAS_JORNADA), list(range(24)))
+    def test_horas_de_la_jornada(self):
+        horas = horas_jornada([10, 23, 0])
+        self.assertEqual((horas[0], horas[-1]), (10, 8))
+        self.assertNotIn(9, horas)
+        # Si hubiera operaciones a las 09 h se muestran: no se pierden del total.
+        self.assertEqual(sorted(horas_jornada([9, 10])), list(range(24)))
 
 
 class IdUnicos(unittest.TestCase):

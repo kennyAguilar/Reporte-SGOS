@@ -88,15 +88,14 @@
         <h3>🕒 Operaciones por hora</h3>
         <div class="info-note">
           ℹ️ <strong>¿Cómo se obtiene?</strong> La hora sale del campo <em>fecha</em>
-          (hora real de la operación) y se ordena según la jornada (10:00 → 08:00).
+          (hora de Punta Arenas) y se ordena según la jornada (10:00 → 08:00).
           <strong>Operaciones</strong> y <strong>Monto</strong> son los totales de
           esa hora en el periodo. Los <strong>promedios</strong> dividen ese total
           entre la cantidad de jornadas únicas del periodo
           {% if ops_hora %}(<strong>{{ ops_hora.jornadas }}</strong> jornadas){% endif %},
           para que sean comparables entre periodos de distinto tamaño. La fila
           resaltada es la <strong>hora pico</strong> (mayor número de operaciones).
-          Las <em>09:00</em> solo aparecen en invierno, por el cambio de hora:
-          en Punta Arenas ya son las 10:00 y la jornada está abierta.
+          El Excel trae la hora de Santiago: en invierno se le suma una hora.
         </div>
 
         {% if ops_hora %}

@@ -12,7 +12,14 @@ from core.database import LOTE_INSERCION, get_connection
 from core.formato import (
     fecha_corta, fecha_hora, mes_anio_es, mes_ingles, miles, pesos, porcentaje, variacion,
 )
-from repositories.filtros_sql import FILTRO_ACTIVOS, FILTRO_CON_ASISTENTE, agregar_periodo
+from repositories.filtros_sql import (
+    FILTRO_ACTIVOS,
+    FILTRO_CON_ASISTENTE,
+    HORA_LOCAL,
+    HORAS_JORNADA,
+    agregar_periodo,
+    horas_jornada,
+)
 
 TABLE = "getnet"
 
@@ -154,17 +161,14 @@ def get_resumen(anio=None, mes=None, nombre=None):
 # - La columna `jornada` (date) es la fecha OPERATIVA. La usamos para agrupar
 #   por mes y para el día de la semana del mapa de calor.
 # - La columna `fecha` (timestamp) trae la hora real de la operación. De ahí
-#   sacamos la HORA para los gráficos por hora y el mapa de calor.
+#   sacamos la HORA (en hora de Punta Arenas, ver HORA_LOCAL en filtros_sql.py)
+#   para los gráficos por hora y el mapa de calor.
 # - La Jornada va de 10:00 a 08:00 del día siguiente, por eso las horas se
-#   ordenan 09, 10, ... 23, 00, 01, ... 08. La hora 09 solo aparece en invierno
-#   (cambio de hora, FUNCTIONAL_RULES.md §3.2) y abre la jornada.
+#   ordenan 10, 11, ... 23, 00, 01, ... 08 (horas_jornada en filtros_sql.py).
 # - "Promedio por hora" = total de esa hora ÷ cantidad de jornadas únicas del
 #   periodo filtrado.
 # - "Mapa de calor" = total de cada franja (día de semana × hora) ÷ cantidad de
 #   jornadas únicas de ese día de la semana.
-
-# Orden de horas dentro de una Jornada (10:00 → 08:00, más la 09 de invierno).
-HORAS_JORNADA = list(range(9, 24)) + list(range(0, 9))
 
 # Nombres de día de la semana. PostgreSQL EXTRACT(DOW): 0=domingo ... 6=sábado.
 DIAS_SEMANA = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
@@ -284,7 +288,7 @@ def get_kpis_dashboard(anio=None, mes=None, nombre=None):
             # Hora pico: la hora con más operaciones (la hora sale de `fecha`).
             cur.execute(
                 f"""
-                SELECT EXTRACT(HOUR FROM fecha)::int AS hora,
+                SELECT {HORA_LOCAL} AS hora,
                        COUNT(*)                        AS ops
                 FROM {TABLE}
                 {where}
@@ -423,8 +427,8 @@ def get_promedio_por_hora(anio=None, mes=None, nombre=None):
     jornadas únicas del periodo filtrado (así "por hora" es comparable entre
     periodos de distinto tamaño).
 
-    Devuelve {labels: ["09", "10", ...], operaciones: [...], montos: [...]}
-    en el orden de Jornada (09 → 08), o None si no hay datos.
+    Devuelve {labels: ["10", "11", ...], operaciones: [...], montos: [...]}
+    en el orden de Jornada (10 → 08), o None si no hay datos.
     """
     where, params = _where(anio, mes, nombre)
     conn = get_connection()
@@ -442,7 +446,7 @@ def get_promedio_por_hora(anio=None, mes=None, nombre=None):
             # Totales por hora (la hora sale de `fecha`, no de la jornada).
             cur.execute(
                 f"""
-                SELECT EXTRACT(HOUR FROM fecha)::int AS hora,
+                SELECT {HORA_LOCAL} AS hora,
                        COUNT(*)                        AS ops,
                        SUM(monto)                      AS monto
                 FROM {TABLE}
@@ -456,7 +460,7 @@ def get_promedio_por_hora(anio=None, mes=None, nombre=None):
         conn.close()
 
     labels, operaciones, montos = [], [], []
-    for h in HORAS_JORNADA:
+    for h in horas_jornada(por_hora):
         fila = por_hora.get(h)
         ops = int(fila["ops"]) if fila else 0
         monto = int(fila["monto"] or 0) if fila else 0
@@ -557,7 +561,7 @@ def get_operaciones_por_hora(anio=None, mes=None, nombre=None):
 
             cur.execute(
                 f"""
-                SELECT EXTRACT(HOUR FROM fecha)::int AS hora,
+                SELECT {HORA_LOCAL} AS hora,
                        COUNT(*)                        AS ops,
                        SUM(monto)                      AS monto
                 FROM {TABLE}
@@ -580,7 +584,7 @@ def get_operaciones_por_hora(anio=None, mes=None, nombre=None):
 
     filas = []
     total_ops = total_monto = 0
-    for h in HORAS_JORNADA:
+    for h in horas_jornada(por_hora):
         f = por_hora.get(h)
         ops = int(f["ops"]) if f else 0
         monto = int(f["monto"] or 0) if f else 0
@@ -613,7 +617,7 @@ def get_heatmap_dia_hora(anio=None, mes=None, nombre=None):
     de jornadas únicas de ese día de la semana en el periodo.
 
     Devuelve un dict con:
-      - horas: ["09", "10", ...] en orden de Jornada
+      - horas: ["10", "11", ...] en orden de Jornada
       - dias: ["Lunes", ..., "Domingo"]
       - matriz: lista de 7 filas; cada fila lista de promedios por hora
       - jornadas_por_dia: {"Lunes": 56, ...}
@@ -649,7 +653,7 @@ def get_heatmap_dia_hora(anio=None, mes=None, nombre=None):
             cur.execute(
                 f"""
                 SELECT EXTRACT(DOW FROM jornada)::int AS dow,
-                       EXTRACT(HOUR FROM fecha)::int   AS hora,
+                       {HORA_LOCAL}   AS hora,
                        COUNT(*)                         AS ops
                 FROM {TABLE}
                 {where}
@@ -662,7 +666,8 @@ def get_heatmap_dia_hora(anio=None, mes=None, nombre=None):
         conn.close()
 
     # Acumulamos en una matriz [indice_dia][hora] -> total de operaciones.
-    totales = {i: {h: 0 for h in HORAS_JORNADA} for i in range(7)}
+    horas = horas_jornada(c["hora"] for c in celdas)
+    totales = {i: {h: 0 for h in horas} for i in range(7)}
     for c in celdas:
         idx = _DOW_A_INDICE.get(c["dow"])
         if idx is None or c["hora"] not in totales[idx]:
@@ -674,7 +679,7 @@ def get_heatmap_dia_hora(anio=None, mes=None, nombre=None):
         dow_pg = next(k for k, v in _DOW_A_INDICE.items() if v == i)
         n = jornadas_dow.get(dow_pg, 0)
         fila = []
-        for h in HORAS_JORNADA:
+        for h in horas:
             promedio = round(totales[i][h] / n, 1) if n else 0.0
             fila.append(promedio)
         matriz.append(fila)
@@ -688,7 +693,7 @@ def get_heatmap_dia_hora(anio=None, mes=None, nombre=None):
     total_jornadas = sum(jornadas_dow.values())
 
     return {
-        "horas": [f"{h:02d}" for h in HORAS_JORNADA],
+        "horas": [f"{h:02d}" for h in horas],
         "dias": DIAS_SEMANA,
         "matriz": matriz,
         "jornadas_por_dia": jornadas_por_dia,
@@ -709,7 +714,7 @@ def get_heatmap_dia_hora(anio=None, mes=None, nombre=None):
 # Reglas de desempate (para que el resultado sea siempre el mismo):
 #   - Mejor jornada: más operaciones; si empatan, la jornada más reciente.
 #   - Franja top:    más operaciones; si empatan, la hora más temprana en el
-#                    orden de Jornada (09 → 08).
+#                    orden de Jornada (10 → 08).
 #   - Rankings:      más operaciones; si empatan, nombre alfabético.
 
 _MESES_ABBR = ["Ene", "Feb", "Mar", "Abr", "May", "Jun",
@@ -759,7 +764,7 @@ def _consultar_por_asistente(cur, where, params):
     cur.execute(
         f"""
         SELECT slot_attendant AS nombre,
-               EXTRACT(HOUR FROM fecha)::int AS hora,
+               {HORA_LOCAL} AS hora,
                COUNT(*)                       AS ops
         FROM {TABLE}
         {where}

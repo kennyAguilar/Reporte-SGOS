@@ -1044,7 +1044,8 @@ mapa de calor de Getnet.
   Comps y Coin In aunque haya cargas (es la consulta, no el estilo).
 - [ ] Módulo **Control**: definir su objetivo (FUNCTIONAL_RULES §14).
 - [x] Tratamiento de los registros entre 08:00 y 09:59 (FUNCTIONAL_RULES §3.2):
-  las 09 h son del mismo día y se muestran en las tablas por hora.
+  las 09 h son del mismo día. Las horas de Getnet y Premios se muestran en hora
+  de Punta Arenas (`HORA_LOCAL`, repositories/filtros_sql.py).
 - [x] Jornada de los 34 premios de las 09 h cargados con la regla anterior:
   corregida en la base el 31-12-2026 (abril a agosto; sin cambio de mes).
 - [ ] (Opcional) Aviso visual cuando una carga no agrega registros nuevos.

@@ -63,6 +63,8 @@ De **08:00 a 09:59** el casino está cerrado. Los registros de las **09 h** apar
 
 Si llegara un registro entre 08:00 y 08:59, el sistema lo deja en la fecha del día anterior.
 
+Las tablas, gráficos y mapas de calor por hora de Getnet y Premios se muestran en **hora de Punta Arenas**: la conversión desde la hora de Santiago es automática (sigue el calendario oficial de cada año). La base y el Excel exportado conservan la hora original del archivo.
+
 ### 3.3 Formato de Jornada visible
 
 Formato recomendado para usuario final:

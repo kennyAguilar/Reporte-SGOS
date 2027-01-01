@@ -25,7 +25,13 @@ from core.formato import (
     porcentaje,
     variacion,
 )
-from repositories.filtros_sql import FILTRO_ACTIVOS, FILTRO_CON_ASISTENTE, agregar_periodo
+from repositories.filtros_sql import (
+    FILTRO_ACTIVOS,
+    FILTRO_CON_ASISTENTE,
+    HORA_LOCAL,
+    agregar_periodo,
+    horas_jornada,
+)
 
 from psycopg2.extras import execute_values
 
@@ -35,9 +41,6 @@ TABLE = "premios"
 # El texto debe coincidir exactamente con el del Excel.
 TIPOS_PREMIOS = ("Jackpot HP", "Progressive Jackpot HP")
 _FILTRO_TIPOS = "tipo_de_pago IN ('Jackpot HP', 'Progressive Jackpot HP')"
-
-# Orden de horas dentro de una Jornada (10:00 -> 08:00, más la 09 de invierno).
-HORAS_JORNADA = list(range(9, 24)) + list(range(0, 9))
 
 # Nombres de día de la semana. PostgreSQL EXTRACT(DOW): 0=domingo ... 6=sábado.
 DIAS_SEMANA = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
@@ -325,7 +328,7 @@ def get_kpis_dashboard(anio=None, mes=None, nombre=None):
             # Hora pico (todos los tipos): la hora con más operaciones.
             cur.execute(
                 f"""
-                SELECT EXTRACT(HOUR FROM fecha)::int AS hora,
+                SELECT {HORA_LOCAL} AS hora,
                        COUNT(*)                        AS ops
                 FROM {TABLE}
                 {where}
@@ -427,8 +430,8 @@ def get_promedio_por_hora(anio=None, mes=None, nombre=None):
     Ambos se dividen entre la cantidad de jornadas únicas del periodo (todos los
     tipos), para que "por hora" sea comparable entre periodos de distinto tamaño.
 
-    Devuelve {labels: ["09", "10", ...], operaciones: [...], montos: [...]} en el
-    orden de Jornada (09 → 08), o None si no hay datos.
+    Devuelve {labels: ["10", "11", ...], operaciones: [...], montos: [...]} en el
+    orden de Jornada (10 → 08), o None si no hay datos.
     """
     where, params = _where(anio, mes, nombre)
     where_tipos = _and_tipos(where)
@@ -447,7 +450,7 @@ def get_promedio_por_hora(anio=None, mes=None, nombre=None):
             # Operaciones por hora (todos los tipos).
             cur.execute(
                 f"""
-                SELECT EXTRACT(HOUR FROM fecha)::int AS hora,
+                SELECT {HORA_LOCAL} AS hora,
                        COUNT(*)                        AS ops
                 FROM {TABLE}
                 {where}
@@ -460,7 +463,7 @@ def get_promedio_por_hora(anio=None, mes=None, nombre=None):
             # Monto por hora (solo tipos premio).
             cur.execute(
                 f"""
-                SELECT EXTRACT(HOUR FROM fecha)::int AS hora,
+                SELECT {HORA_LOCAL} AS hora,
                        SUM(transferencia_final)        AS monto
                 FROM {TABLE}
                 {where_tipos}
@@ -473,7 +476,7 @@ def get_promedio_por_hora(anio=None, mes=None, nombre=None):
         conn.close()
 
     labels, operaciones, montos = [], [], []
-    for h in HORAS_JORNADA:
+    for h in horas_jornada(ops_hora):
         labels.append(f"{h:02d}")
         operaciones.append(round(ops_hora.get(h, 0) / total_jornadas, 1))
         montos.append(round(monto_hora.get(h, 0) / total_jornadas))
@@ -516,7 +519,7 @@ def get_heatmap_dia_hora(anio=None, mes=None, nombre=None):
             cur.execute(
                 f"""
                 SELECT EXTRACT(DOW FROM jornada)::int AS dow,
-                       EXTRACT(HOUR FROM fecha)::int   AS hora,
+                       {HORA_LOCAL}   AS hora,
                        COUNT(*)                         AS ops
                 FROM {TABLE}
                 {where}
@@ -528,7 +531,8 @@ def get_heatmap_dia_hora(anio=None, mes=None, nombre=None):
     finally:
         conn.close()
 
-    totales = {i: {h: 0 for h in HORAS_JORNADA} for i in range(7)}
+    horas = horas_jornada(c["hora"] for c in celdas)
+    totales = {i: {h: 0 for h in horas} for i in range(7)}
     for c in celdas:
         idx = _DOW_A_INDICE.get(c["dow"])
         if idx is None or c["hora"] not in totales[idx]:
@@ -540,7 +544,7 @@ def get_heatmap_dia_hora(anio=None, mes=None, nombre=None):
         dow_pg = next(k for k, v in _DOW_A_INDICE.items() if v == i)
         n = jornadas_dow.get(dow_pg, 0)
         fila = []
-        for h in HORAS_JORNADA:
+        for h in horas:
             promedio = round(totales[i][h] / n, 1) if n else 0.0
             fila.append(promedio)
         matriz.append(fila)
@@ -554,7 +558,7 @@ def get_heatmap_dia_hora(anio=None, mes=None, nombre=None):
     total_jornadas = sum(jornadas_dow.values())
 
     return {
-        "horas": [f"{h:02d}" for h in HORAS_JORNADA],
+        "horas": [f"{h:02d}" for h in horas],
         "dias": DIAS_SEMANA,
         "matriz": matriz,
         "jornadas_por_dia": jornadas_por_dia,
@@ -1142,7 +1146,7 @@ def get_operaciones_por_hora(anio=None, mes=None, nombre=None):
             # Operaciones por hora (todos los tipos).
             cur.execute(
                 f"""
-                SELECT EXTRACT(HOUR FROM fecha)::int AS hora,
+                SELECT {HORA_LOCAL} AS hora,
                        COUNT(*)                        AS ops
                 FROM {TABLE}
                 {where}
@@ -1155,7 +1159,7 @@ def get_operaciones_por_hora(anio=None, mes=None, nombre=None):
             # Monto por hora (solo tipos premio).
             cur.execute(
                 f"""
-                SELECT EXTRACT(HOUR FROM fecha)::int AS hora,
+                SELECT {HORA_LOCAL} AS hora,
                        SUM(transferencia_final)        AS monto
                 FROM {TABLE}
                 {where_tipos}
@@ -1177,7 +1181,7 @@ def get_operaciones_por_hora(anio=None, mes=None, nombre=None):
 
     filas = []
     total_ops = total_monto = 0
-    for h in HORAS_JORNADA:
+    for h in horas_jornada(ops_hora):
         ops = ops_hora.get(h, 0)
         monto = monto_hora.get(h, 0)
         total_ops += ops

@@ -1,4 +1,4 @@
-"""Fragmentos de WHERE comunes a Getnet, Premios, Asistentes y el Home.
+"""Fragmentos de SQL comunes a Getnet, Premios, Asistentes y el Home.
 
 Antes había cuatro copias de FILTRO_ACTIVOS y no eran iguales: Getnet,
 Asistentes y el Home usaban ``slot_attendant NOT IN (...)`` y Premios
@@ -24,6 +24,30 @@ FILTRO_ACTIVOS = (
 # Operaciones con asistente asignado. Se usa solo en las métricas POR
 # asistente (Record, Rendimiento, Asistentes); los totales no lo aplican.
 FILTRO_CON_ASISTENTE = "NULLIF(TRIM(slot_attendant), '') IS NOT NULL"
+
+# Hora (0-23) de la operación en Punta Arenas. `fecha` guarda la hora tal como
+# viene en el Excel, que es la de Santiago: en invierno marca una hora menos
+# (Punta Arenas no cambia la hora). PostgreSQL aplica las fechas de cambio de
+# cada año, así que no hay nada que actualizar a mano. Solo para mostrar: los
+# datos guardados y la jornada no cambian. Comps no lo usa (su Excel ya trae la
+# hora local). Medido 2026-12-31: convertidas, ninguna de las 47.586
+# operaciones cae con el casino cerrado (08:00-09:59); sin convertir, 51.
+HORA_LOCAL = (
+    "EXTRACT(HOUR FROM (fecha AT TIME ZONE 'America/Santiago') "
+    "AT TIME ZONE 'America/Punta_Arenas')::int"
+)
+
+# Orden de las horas dentro de una Jornada (10:00 -> 08:00).
+HORAS_JORNADA = list(range(10, 24)) + list(range(0, 9))
+
+
+def horas_jornada(horas_con_datos=()):
+    """Horas a mostrar, en orden de Jornada.
+
+    Las 09 h (casino cerrado) solo se agregan si tienen operaciones: así los
+    totales por hora siempre cuadran con los del periodo.
+    """
+    return ([9] if 9 in set(horas_con_datos) else []) + HORAS_JORNADA
 
 
 def agregar_periodo(filtros, params, columna, anio=None, mes=None):
