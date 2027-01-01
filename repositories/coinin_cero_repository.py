@@ -17,6 +17,12 @@ Definición de "Coin In cero": un par (jugador, jornada) con cortesías quemadas
 donde el Coin In de esa jornada es 0 **o no existe fila en `coinin`** (el
 reporte diario solo trae a quien jugó, así que la ausencia también es cero).
 
+Eso solo vale si el juego de esa jornada está CARGADO. Una jornada sin ninguna
+fila en `coinin` (MDA) o en `mesas` (MDJ) queda fuera de todo el módulo: con
+una sola de las dos fuentes no se puede afirmar que el cliente no jugó. Las
+jornadas excluidas se informan con get_jornadas_sin_juego(). Antes contaban
+como "no jugó" (2026-12-31: 1.474 de 1.865 casos eran jornadas sin cargar).
+
 La unidad de medida del módulo es el **caso** = un jugador en una jornada.
 """
 from core.database import get_connection
@@ -31,6 +37,21 @@ _COLORES_AREA = [
 
 # Un cliente_id solo sirve para cruzar si es el número de tarjeta completo.
 _ID_VALIDO = "c.cliente_id ~ '^[0-9]+$'"
+
+
+# Jornadas con juego cargado en cada fuente ({periodo} limita las fechas).
+_JORNADAS_MDA = "SELECT jornada FROM coinin WHERE sistema = 'MDA'{periodo}"
+_JORNADAS_MESAS = "SELECT fecha_operacion FROM mesas WHERE TRUE{periodo}"
+
+
+def _jornadas_cargadas(anio=None, mes=None):
+    """[(subconsulta, params)] de las jornadas cargadas: primero MDA, luego mesas."""
+    salida = []
+    for sql, columna in ((_JORNADAS_MDA, "jornada"), (_JORNADAS_MESAS, "fecha_operacion")):
+        filtros, params = [], []
+        agregar_periodo(filtros, params, columna, anio, mes)
+        salida.append((sql.format(periodo="".join(f" AND {f}" for f in filtros)), params))
+    return salida
 
 
 # Expresión repetida en varias consultas: el área efectiva de una cortesía.
@@ -73,6 +94,11 @@ def _cte(anio=None, mes=None, nombre=None, area=None):
     # notación científica ('3.0172e+20') y con ese valor es imposible saber si
     # el jugador jugó. Contarlos como "no jugó" inflaría el módulo.
     f_comps.append(_ID_VALIDO)
+
+    # Solo jornadas con el juego cargado en máquinas Y en mesas (ver arriba).
+    for subconsulta, p_jornadas in _jornadas_cargadas(anio, mes):
+        f_comps.append(f"c.fecha_jornada IN ({subconsulta})")
+        p_comps.extend(p_jornadas)
 
     where_comps = "WHERE " + " AND ".join(f_comps)
     where_fecha = ("WHERE " + " AND ".join(f_fecha)) if f_fecha else ""
@@ -181,6 +207,84 @@ def get_sin_cruce(anio=None, mes=None, nombre=None, area=None):
     }
 
 
+def _rangos_faltantes(jornadas, falta):
+    """Une jornadas seguidas sin cargar: ["01/09/2026 al 30/09/2026", ...].
+
+    `jornadas`: filas ordenadas por fecha; `falta`: clave booleana de la fila.
+    """
+    rangos, abierto = [], False
+    for f in jornadas:
+        if not f[falta]:
+            abierto = False
+        elif abierto:
+            rangos[-1][1] = f["jornada"]
+        else:
+            rangos.append([f["jornada"], f["jornada"]])
+            abierto = True
+    return [
+        fecha_corta(a) if a == b else f"{fecha_corta(a)} al {fecha_corta(b)}"
+        for a, b in rangos
+    ]
+
+
+def get_jornadas_sin_juego(anio=None, mes=None, nombre=None, area=None):
+    """Jornadas con cortesías que el módulo NO incluye por falta de Coin In.
+
+    Las jornadas dependen solo del periodo; las cortesías y el monto excluidos
+    respetan además los filtros de nombre y área. None si está todo cargado:
+        {"mda": [rangos], "mesas": [rangos], "jornadas", "cortesias", "monto"}
+    """
+    (sql_mda, p_mda), (sql_mesas, p_mesas) = _jornadas_cargadas(anio, mes)
+    f_periodo, p_periodo = [], []
+    agregar_periodo(f_periodo, p_periodo, "c.fecha_jornada", anio, mes)
+    where = ("WHERE " + " AND ".join(f_periodo)) if f_periodo else ""
+
+    f_vista, p_vista = [_ID_VALIDO], []
+    if nombre:
+        f_vista.append("(c.nombre_cliente ILIKE %s OR c.nombre ILIKE %s)")
+        p_vista.extend([f"%{nombre}%"] * 2)
+    if area:
+        f_vista.append(f"({_AREA_EFECTIVA}) = %s")
+        p_vista.append(area)
+    vista = " AND ".join(f_vista)
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                SELECT d.*,
+                       d.jornada NOT IN ({sql_mda})   AS falta_mda,
+                       d.jornada NOT IN ({sql_mesas}) AS falta_mesas
+                FROM (
+                    SELECT c.fecha_jornada AS jornada,
+                           COUNT(*) FILTER (WHERE {vista}) AS cortesias,
+                           COALESCE(SUM(c.micros) FILTER (WHERE {vista}), 0) AS monto
+                    FROM comps c
+                    LEFT JOIN jefaturas j ON j.usuario_id = c.usuario_id
+                    {where}
+                    GROUP BY 1
+                ) d
+                ORDER BY d.jornada
+                """,
+                p_mda + p_mesas + p_vista + p_vista + p_periodo,
+            )
+            filas = cur.fetchall()
+    finally:
+        conn.close()
+
+    excluidas = [f for f in filas if f["falta_mda"] or f["falta_mesas"]]
+    if not excluidas:
+        return None
+    return {
+        "mda": _rangos_faltantes(filas, "falta_mda"),
+        "mesas": _rangos_faltantes(filas, "falta_mesas"),
+        "jornadas": miles(len(excluidas)),
+        "cortesias": miles(sum(int(f["cortesias"] or 0) for f in excluidas)),
+        "monto": pesos(sum(int(f["monto"] or 0) for f in excluidas)),
+    }
+
+
 def get_resumen(anio=None, mes=None, nombre=None, area=None):
     """Tarjetas de resumen del header. None si el filtro no arroja casos."""
     cte, params = _cte(anio, mes, nombre, area)
@@ -256,7 +360,8 @@ def get_kpis_dashboard(anio=None, mes=None, nombre=None, area=None):
             )
             prem = cur.fetchone() or {}
 
-            # Universo de comparación: todas las entregas del filtro, jugaran o no.
+            # Universo de comparación: todas las entregas del filtro en jornadas
+            # con el juego cargado, jugaran o no.
             cur.execute(
                 f"""
                 {cte}

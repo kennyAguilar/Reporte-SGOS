@@ -91,7 +91,8 @@
           <strong>Coin In cero</strong>
           <p>El Coin In de esa jornada es 0 <em>o</em> el jugador no aparece en el
              reporte diario de Coin In (el reporte solo trae a quien jugó, así que
-             no estar también significa no haber jugado).</p>
+             no estar también significa no haber jugado). Las jornadas sin el
+             Coin In de máquinas o de mesas cargado <em>no se incluyen</em>.</p>
         </div>
         <div>
           <strong>El jefe</strong>
@@ -110,8 +111,13 @@
 
     {% if not resumen %}
       <div class="empty-state">
-        No hay casos de Coin In Cero para este filtro. Ajusta los filtros o carga
-        los Excel de Comps, Coin In y Premios.
+        {% if sin_juego %}
+          No hay casos en las jornadas con Coin In cargado para este filtro. Las
+          jornadas que faltan por cargar están en el aviso de arriba.
+        {% else %}
+          No hay casos de Coin In Cero para este filtro. Ajusta los filtros o carga
+          los Excel de Comps, Coin In y Premios.
+        {% endif %}
       </div>
     {% else %}
       <div class="charts-row">

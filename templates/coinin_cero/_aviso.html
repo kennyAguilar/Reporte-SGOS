@@ -1,3 +1,23 @@
+{# Jornadas que el módulo no incluye porque falta cargar el Coin In de máquinas
+   o de mesas. Variable esperada: sin_juego (dict del repositorio) o None. #}
+{% if sin_juego %}
+  <section class="info-note info-note--warn">
+    ⚠️ <strong>Falta cargar Coin In.</strong> {{ sin_juego.jornadas }} jornada(s) no se
+    incluyen en este módulo, porque sin ese archivo no se sabe si el cliente jugó:
+    <ul>
+      {% if sin_juego.mda %}
+        <li><strong>Máquinas (MDA):</strong> {{ sin_juego.mda|join(', ') }} ·
+          <a href="{{ url_for('upload.upload_coinin', sistema='mda') }}">Cargar Coin In MDA</a></li>
+      {% endif %}
+      {% if sin_juego.mesas %}
+        <li><strong>Mesas (MDJ):</strong> {{ sin_juego.mesas|join(', ') }} ·
+          <a href="{{ url_for('upload.upload_mesas') }}">Cargar Coin In MDJ</a></li>
+      {% endif %}
+    </ul>
+    Quedan fuera {{ sin_juego.cortesias }} cortesías ({{ sin_juego.monto }}). Se
+    incorporan solas al cargar los archivos.
+  </section>
+{% endif %}
 {# Aviso que se muestra cuando hay cortesías imposibles de cruzar por tener el
    "Cliente Id" guardado en notación científica (carga antigua de COMPS).
    Variable esperada: sin_cruce (dict del repositorio) o None. #}

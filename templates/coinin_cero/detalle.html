@@ -45,8 +45,13 @@
 
     {% if not grupo %}
       <div class="empty-state">
-        No hay casos de Coin In Cero para este filtro. Ajusta los filtros o carga
-        los Excel de Comps, Coin In y Premios.
+        {% if sin_juego %}
+          No hay casos en las jornadas con Coin In cargado para este filtro. Las
+          jornadas que faltan por cargar están en el aviso de arriba.
+        {% else %}
+          No hay casos de Coin In Cero para este filtro. Ajusta los filtros o carga
+          los Excel de Comps, Coin In y Premios.
+        {% endif %}
       </div>
     {% else %}
       <section class="chart-card">

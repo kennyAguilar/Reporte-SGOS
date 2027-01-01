@@ -50,6 +50,7 @@ def dashboard():
         areas=_safe(coinin_cero_repository.get_areas, anio, mes, nombre, area),
         jefes=_safe(coinin_cero_repository.get_ranking_jefes, anio, mes, nombre, area),
         sin_cruce=_safe(coinin_cero_repository.get_sin_cruce, anio, mes, nombre, area),
+        sin_juego=_safe(coinin_cero_repository.get_jornadas_sin_juego, anio, mes, nombre, area),
         areas_disponibles=_safe(coinin_cero_repository.get_areas_disponibles),
         filtros=filtros,
         anios=anios,
@@ -186,6 +187,9 @@ def detalle():
         tabs=tabs,
         grupo=grupo,
         sin_cruce=_safe(coinin_cero_repository.get_sin_cruce, anio, mes, nombre, area_actual),
+        sin_juego=_safe(
+            coinin_cero_repository.get_jornadas_sin_juego, anio, mes, nombre, area_actual
+        ),
         filtros=filtros,
         anios=anios,
         meses=MESES,

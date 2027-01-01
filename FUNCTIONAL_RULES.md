@@ -458,6 +458,10 @@ Implementado como módulo propio (sin carga: cruza Comps, Coin In y Premios).
 - **Caso** = un jugador en una Jornada que recibió cortesías quemadas y cuyo
   Coin In de esa Jornada es 0 **o no aparece** en Coin In (el reporte diario
   solo trae a quien jugó).
+- **Jornadas sin cargar:** si una Jornada no tiene ningún registro de Coin In
+  MDA o de Mesas (MDJ), queda fuera de todo el módulo (casos, porcentajes,
+  ranking y detalle) y la pantalla avisa qué fechas faltan. Al cargar los
+  archivos se incorpora sola. Confirmado por el usuario el 31-12-2026.
 - Muestra qué jefatura (y de qué área) entregó las cortesías y si el jugador
   cobró un premio ese mismo día. Sin jefatura = "Auto atención".
 - Cruce: `comps.cliente_id` = `coinin.player_id`; en Premios el cliente viene
