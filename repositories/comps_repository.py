@@ -35,7 +35,7 @@ def ensure_comps_schema():
     - id_unico es UNIQUE para evitar duplicados al cargar el Excel
       (se usa con ON CONFLICT (id_unico) DO NOTHING).
     - fecha_real es TIMESTAMP (conserva la hora real del consumo).
-    - fecha_jornada es DATE (se recalcula con la regla 10:00 AM a 09:00 AM).
+    - fecha_jornada es DATE (se recalcula con la regla 10:00 a 08:00).
     - El índice por fecha_jornada acelera los filtros por año/mes.
     """
     conn = get_connection()

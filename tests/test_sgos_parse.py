@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from core import sgos_parse as sp
+from repositories import getnet_repository, premios_repository
 
 # ID real de 21 dígitos (de la base) y lo que queda de él si en el Excel se
 # convierte la columna a número: Excel guarda 15 dígitos e inventa el resto.
@@ -177,13 +178,15 @@ class Fechas(unittest.TestCase):
     def test_fecha_operacion_dia_primero(self):
         self.assertEqual(sp.normalizar_fecha_operacion("05-01-2026"), date(2026, 1, 5))
 
-    def test_jornada_premios_10_a_9(self):
+    def test_jornada_premios_10_a_8(self):
         casos = {
             datetime(2026, 1, 1, 10, 30): date(2026, 1, 1),
             datetime(2026, 1, 1, 23, 45): date(2026, 1, 1),
             datetime(2026, 1, 2, 0, 30): date(2026, 1, 1),
-            datetime(2026, 1, 2, 9, 0): date(2026, 1, 1),
-            datetime(2026, 1, 2, 9, 59): date(2026, 1, 1),
+            datetime(2026, 1, 2, 7, 59): date(2026, 1, 1),
+            # 09 h: cambio de hora de invierno, la jornada ya está abierta.
+            datetime(2026, 1, 2, 9, 0): date(2026, 1, 2),
+            datetime(2026, 1, 2, 9, 59): date(2026, 1, 2),
             datetime(2026, 1, 2, 10, 0): date(2026, 1, 2),
             datetime(2026, 1, 1, 5): date(2025, 12, 31),  # cruce de año
         }
@@ -192,6 +195,13 @@ class Fechas(unittest.TestCase):
                 self.assertEqual(sp.calcular_jornada_premios(fecha), jornada)
         with self.assertRaises(ValueError):
             sp.calcular_jornada_premios(date(2026, 1, 1))
+
+    def test_tablas_por_hora_incluyen_las_24_horas_en_orden(self):
+        for repo in (getnet_repository, premios_repository):
+            with self.subTest(repo=repo.__name__):
+                self.assertEqual(repo.HORAS_JORNADA[0], 9)
+                self.assertEqual(repo.HORAS_JORNADA[-1], 8)
+                self.assertEqual(sorted(repo.HORAS_JORNADA), list(range(24)))
 
 
 class IdUnicos(unittest.TestCase):

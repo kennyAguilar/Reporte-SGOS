@@ -261,16 +261,21 @@ def limpiar_id_mensaje(valor):
 def calcular_jornada_premios(fecha):
     """Calcula la jornada operativa a partir de la Fecha (con hora) del registro.
 
-    Regla de negocio: la jornada va de las 10:00 AM a las 09:00 AM del día
-    siguiente.
-      - Hora entre 10:00 y 23:59 -> la jornada es el MISMO día de la fecha.
-      - Hora entre 00:00 y 09:59 -> la jornada es el día ANTERIOR.
+    Regla de negocio (FUNCTIONAL_RULES.md §3.2): la jornada va de las 10:00 a
+    las 08:00 del día siguiente; de 08:00 a 09:59 el casino está cerrado.
+      - Hora entre 09:00 y 23:59 -> la jornada es el MISMO día de la fecha.
+      - Hora entre 00:00 y 08:59 -> la jornada es el día ANTERIOR.
+
+    Por qué las 09 h son del mismo día: en invierno el sistema registra la
+    hora del resto de Chile, una menos que Punta Arenas, así que un registro
+    de las 09:30 ocurrió a las 10:30 locales, con la jornada ya abierta.
 
     Ejemplos:
       01/01/2026 10:30 -> 01/01/2026
       01/01/2026 23:45 -> 01/01/2026
       02/01/2026 00:30 -> 01/01/2026
-      02/01/2026 09:00 -> 01/01/2026
+      02/01/2026 07:59 -> 01/01/2026
+      02/01/2026 09:00 -> 02/01/2026
       02/01/2026 10:00 -> 02/01/2026
 
     Devuelve un objeto date (para guardar como DATE en la base).
@@ -279,9 +284,9 @@ def calcular_jornada_premios(fecha):
         raise ValueError("Fecha vacía")
     if not isinstance(fecha, datetime):
         raise ValueError("La fecha para calcular la jornada debe incluir la hora")
-    if fecha.hour >= 10:
+    if fecha.hour >= 9:
         return fecha.date()
-    # 00:00 a 09:59 -> pertenece a la jornada del día anterior.
+    # 00:00 a 08:59 -> pertenece a la jornada del día anterior.
     return (fecha - timedelta(days=1)).date()
 
 
@@ -317,7 +322,7 @@ def construir_id_unico_premios(
 # El Excel de COMPS (hoja "RrtIformeGeneral") trae:
 #   - "Fecha Real" con fecha Y hora reales del consumo (se guarda TIMESTAMP).
 #   - NO trae una jornada confiable: se RECALCULA desde la hora con la misma
-#     regla que Premios (10:00 AM a 09:00 AM) -> reutilizamos
+#     regla que Premios (10:00 a 08:00) -> reutilizamos
 #     calcular_jornada_premios.
 #   - El identificador único preferido es "Consumo Id".
 

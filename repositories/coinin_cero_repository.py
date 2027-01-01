@@ -10,7 +10,7 @@ Llaves del cruce (verificadas contra la base):
 - `comps.cliente_id` == `coinin.player_id` (mismo número de tarjeta del jugador).
 - `premios.cliente` viene envuelto en "x" ('x30172...x'), por eso se limpia con
   TRIM(BOTH 'x' FROM cliente) antes de comparar.
-- La jornada es un DATE en las tres tablas (regla 10:00 AM → 09:00 AM), así que
+- La jornada es un DATE en las tres tablas (regla 10:00 → 08:00), así que
   se cruza directo: comps.fecha_jornada == coinin.jornada == premios.jornada.
 
 Definición de "Coin In cero": un par (jugador, jornada) con cortesías quemadas

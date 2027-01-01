@@ -56,9 +56,12 @@ Fin de Jornada:    08:00 del día siguiente
 |---|---|
 | 10:00 a 23:59 | Fecha del mismo día |
 | 00:00 a 07:59 | Fecha del día anterior |
-| 08:00 a 09:59 | Pendiente de confirmar tratamiento operativo |
+| 08:00 a 08:59 | Casino cerrado: no debería haber registros |
+| 09:00 a 09:59 | Fecha del mismo día (jornada que recién abre) |
 
-La franja **08:00 a 09:59** debe confirmarse antes de automatizar reglas definitivas, porque puede corresponder a cierre, limpieza de datos o periodo fuera de Jornada.
+De **08:00 a 09:59** el casino está cerrado. Los registros de las **09 h** aparecen solo en invierno, por el cambio de hora: Punta Arenas no cambia la hora y el resto de Chile sí, así que las 09:30 del sistema son las 10:30 locales. Confirmado por el usuario el 31-12-2026.
+
+Si llegara un registro entre 08:00 y 08:59, el sistema lo deja en la fecha del día anterior.
 
 ### 3.3 Formato de Jornada visible
 
@@ -620,7 +623,7 @@ Cuando la IA trabaje en reglas funcionales:
 
 | Tema | Estado |
 |---|---|
-| Tratamiento exacto de registros entre 08:00 y 09:59 | Pendiente |
+| Tratamiento exacto de registros entre 08:00 y 09:59 | Confirmado (§3.2): cerrado; las 09 h son del mismo día |
 | Columnas definitivas de COMPS | Definidas por la carga implementada (§11.2) |
 | Fórmula definitiva de ID único para COMPS | Consumo Id (§11.2) |
 | Columnas definitivas de CoinIn | Definidas por la carga implementada (§12.3) |

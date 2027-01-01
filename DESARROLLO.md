@@ -203,7 +203,7 @@ operaciones **nuevas**, solo esas se agregan.
 ```
 
 - `tests/test_sgos_parse.py`: cada función de limpieza (IDs, montos, fechas,
-  jornada 10:00→09:00, id_unico de cada módulo).
+  jornada 10:00→08:00, id_unico de cada módulo).
 - `tests/test_upload.py`: arma Excel en memoria, los sube a las 5 cargas con
   el test client de Flask y revisa qué filas llegarían a la base (los
   repositorios se reemplazan por dobles y la conexión real queda bloqueada).
@@ -1043,5 +1043,8 @@ mapa de calor de Getnet.
 - [ ] Panel de filtros: "Último archivo" dice "Sin cargas registradas" en
   Comps y Coin In aunque haya cargas (es la consulta, no el estilo).
 - [ ] Módulo **Control**: definir su objetivo (FUNCTIONAL_RULES §14).
-- [ ] Tratamiento de los registros entre 08:00 y 09:59 (FUNCTIONAL_RULES §3.2).
+- [x] Tratamiento de los registros entre 08:00 y 09:59 (FUNCTIONAL_RULES §3.2):
+  las 09 h son del mismo día y se muestran en las tablas por hora.
+- [x] Jornada de los 34 premios de las 09 h cargados con la regla anterior:
+  corregida en la base el 31-12-2026 (abril a agosto; sin cambio de mes).
 - [ ] (Opcional) Aviso visual cuando una carga no agrega registros nuevos.

@@ -16,7 +16,7 @@
     <div class="upload-eyebrow">Premios</div>
     <h1>Cargar Excel Premios</h1>
     <p class="sub">Hoja <strong>Sheet1</strong>. El sistema valida columnas, calcula la
-      jornada (10:00 AM a 09:00 AM), arma el identificador único y evita duplicados.</p>
+      jornada (10:00 a 08:00), arma el identificador único y evita duplicados.</p>
 
     <form method="post" action="{{ url_for('upload.upload_premios') }}" enctype="multipart/form-data">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">

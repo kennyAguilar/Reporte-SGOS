@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS premios (
     id                   serial PRIMARY KEY,
     id_unico             text      NOT NULL UNIQUE,
     fecha                timestamp NOT NULL,
-    jornada              date      NOT NULL, -- regla 10:00 -> 09:00
+    jornada              date      NOT NULL, -- regla 10:00 -> 08:00
     maquina              text,
     cliente              text,
     transferencia_final  integer   NOT NULL,

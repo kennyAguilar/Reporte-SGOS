@@ -376,7 +376,7 @@ def upload_premios():
 
     El Excel tiene la hoja "Sheet1" con el encabezado real en la fila 2
     (header=1) y los datos desde la fila 3. Se valida, limpia, calcula la
-    jornada (regla 10:00 AM -> 09:00 AM), se arma el id_unico y se inserta
+    jornada (regla 10:00 -> 08:00), se arma el id_unico y se inserta
     evitando duplicados.
     """
     if request.method == "GET":
@@ -494,7 +494,7 @@ def upload_comps():
         se cuentan pero no se insertan).
       - "Fecha Real" se guarda como TIMESTAMP (conserva la hora).
       - La jornada se RECALCULA desde la hora de "Fecha Real" con la regla
-        10:00 AM -> 09:00 AM (misma que Premios) y se guarda como DATE.
+        10:00 -> 08:00 (misma que Premios) y se guarda como DATE.
       - El id_unico preferido es "Consumo Id".
       - Con el mismo Excel también se rellena la tabla `jefaturas`
         (Usuario Id + Nombre) para las jefaturas que aún no existan.

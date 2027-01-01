@@ -36,8 +36,8 @@ TABLE = "premios"
 TIPOS_PREMIOS = ("Jackpot HP", "Progressive Jackpot HP")
 _FILTRO_TIPOS = "tipo_de_pago IN ('Jackpot HP', 'Progressive Jackpot HP')"
 
-# Orden de horas dentro de una Jornada (10:00 -> 08:00). Se excluye la hora 9.
-HORAS_JORNADA = list(range(10, 24)) + list(range(0, 9))
+# Orden de horas dentro de una Jornada (10:00 -> 08:00, más la 09 de invierno).
+HORAS_JORNADA = list(range(9, 24)) + list(range(0, 9))
 
 # Nombres de día de la semana. PostgreSQL EXTRACT(DOW): 0=domingo ... 6=sábado.
 DIAS_SEMANA = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
@@ -427,8 +427,8 @@ def get_promedio_por_hora(anio=None, mes=None, nombre=None):
     Ambos se dividen entre la cantidad de jornadas únicas del periodo (todos los
     tipos), para que "por hora" sea comparable entre periodos de distinto tamaño.
 
-    Devuelve {labels: ["10", "11", ...], operaciones: [...], montos: [...]} en el
-    orden de Jornada (10 → 08), o None si no hay datos.
+    Devuelve {labels: ["09", "10", ...], operaciones: [...], montos: [...]} en el
+    orden de Jornada (09 → 08), o None si no hay datos.
     """
     where, params = _where(anio, mes, nombre)
     where_tipos = _and_tipos(where)

@@ -156,14 +156,15 @@ def get_resumen(anio=None, mes=None, nombre=None):
 # - La columna `fecha` (timestamp) trae la hora real de la operación. De ahí
 #   sacamos la HORA para los gráficos por hora y el mapa de calor.
 # - La Jornada va de 10:00 a 08:00 del día siguiente, por eso las horas se
-#   ordenan 10, 11, ... 23, 00, 01, ... 08 (la hora 09 queda fuera de Jornada).
+#   ordenan 09, 10, ... 23, 00, 01, ... 08. La hora 09 solo aparece en invierno
+#   (cambio de hora, FUNCTIONAL_RULES.md §3.2) y abre la jornada.
 # - "Promedio por hora" = total de esa hora ÷ cantidad de jornadas únicas del
 #   periodo filtrado.
 # - "Mapa de calor" = total de cada franja (día de semana × hora) ÷ cantidad de
 #   jornadas únicas de ese día de la semana.
 
-# Orden de horas dentro de una Jornada (10:00 → 08:00). Se excluye la hora 9.
-HORAS_JORNADA = list(range(10, 24)) + list(range(0, 9))
+# Orden de horas dentro de una Jornada (10:00 → 08:00, más la 09 de invierno).
+HORAS_JORNADA = list(range(9, 24)) + list(range(0, 9))
 
 # Nombres de día de la semana. PostgreSQL EXTRACT(DOW): 0=domingo ... 6=sábado.
 DIAS_SEMANA = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
@@ -422,8 +423,8 @@ def get_promedio_por_hora(anio=None, mes=None, nombre=None):
     jornadas únicas del periodo filtrado (así "por hora" es comparable entre
     periodos de distinto tamaño).
 
-    Devuelve {labels: ["10", "11", ...], operaciones: [...], montos: [...]}
-    en el orden de Jornada (10 → 08), o None si no hay datos.
+    Devuelve {labels: ["09", "10", ...], operaciones: [...], montos: [...]}
+    en el orden de Jornada (09 → 08), o None si no hay datos.
     """
     where, params = _where(anio, mes, nombre)
     conn = get_connection()
@@ -612,7 +613,7 @@ def get_heatmap_dia_hora(anio=None, mes=None, nombre=None):
     de jornadas únicas de ese día de la semana en el periodo.
 
     Devuelve un dict con:
-      - horas: ["10", "11", ...] en orden de Jornada
+      - horas: ["09", "10", ...] en orden de Jornada
       - dias: ["Lunes", ..., "Domingo"]
       - matriz: lista de 7 filas; cada fila lista de promedios por hora
       - jornadas_por_dia: {"Lunes": 56, ...}
@@ -708,7 +709,7 @@ def get_heatmap_dia_hora(anio=None, mes=None, nombre=None):
 # Reglas de desempate (para que el resultado sea siempre el mismo):
 #   - Mejor jornada: más operaciones; si empatan, la jornada más reciente.
 #   - Franja top:    más operaciones; si empatan, la hora más temprana en el
-#                    orden de Jornada (10 → 08).
+#                    orden de Jornada (09 → 08).
 #   - Rankings:      más operaciones; si empatan, nombre alfabético.
 
 _MESES_ABBR = ["Ene", "Feb", "Mar", "Abr", "May", "Jun",
